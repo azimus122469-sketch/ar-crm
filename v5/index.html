@@ -159,7 +159,7 @@ html.dark .cal .cd.off{background:#262D35}
   font-size:18px;font-weight:700}
 .pt button.on{background:var(--ink);color:var(--paper)}
 .seg{display:flex;gap:2px;background:var(--chip);border-radius:14px;padding:3px;flex:1}
-.seg button{flex:1;padding:9px 4px;background:transparent;border:0;border-radius:11px;font-size:14px;color:var(--soft);min-width:0}
+.seg button{flex:1;padding:9px 4px;background:transparent;border:0;border-radius:11px;font-size:13.5px;color:var(--soft);min-width:0}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(15,20,25,.16)}
 .seg.dis{opacity:.4;pointer-events:none}
 .in{width:100%;border:1.5px solid var(--edge);border-radius:14px;background:var(--card);padding:12px 14px;outline:none}
@@ -196,14 +196,18 @@ html.dark .sheet{background:rgba(0,0,0,.6)}
 .msg.me{align-self:flex-end;background:var(--chip);box-shadow:none}
 .msg .who{font-size:11px;color:var(--faint);margin-bottom:2px}
 .prop{border:1.5px solid var(--edge);border-radius:var(--r);padding:14px;background:var(--card);display:flex;flex-direction:column;gap:8px}
-.prop .st{font-size:12px;color:var(--faint)}
+.prop .st{font-size:12px;color:var(--soft);align-self:flex-start}
 .prop .st.bad{color:var(--red)}
 .aibar{position:sticky;bottom:calc(84px + var(--sb));display:flex;flex-direction:column;gap:6px;background:var(--paper);padding:8px 0}
 .aibar .row1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .aibar .row2{display:flex;gap:8px;align-items:stretch}
-.aibar .btn{width:auto;padding:12px 18px}
+.aibar .btn{width:auto;padding:12px 16px}
+.aibar .row2 .in{min-width:0;flex:1}
+.qk{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.qk::-webkit-scrollbar{display:none}
+.qk button{flex:none;border:0;background:var(--chip);border-radius:16px;padding:7px 13px;font-size:13px;color:var(--ink)}
 .aibar .plus{width:48px;flex:none;padding:0;font-size:26px;line-height:1;font-weight:400}
-.aibar select.in{width:auto;max-width:100%;padding:6px 34px 6px 10px;font-size:14px;border-width:1.5px;border-radius:8px;background-position:right 10px center}
+.aibar select.in{width:auto;min-width:96px;max-width:100%;text-overflow:ellipsis;padding:6px 34px 6px 10px;font-size:14px;border-width:1.5px;border-radius:8px;background-position:right 10px center}
 .chip{display:inline-flex;gap:4px;align-items:center;background:var(--chip);border-radius:20px;padding:2px 2px 2px 10px;font-size:13px;max-width:100%}
 .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
 .chip button{border:0;background:transparent;font-size:14px;padding:2px 8px;line-height:1}
@@ -293,7 +297,7 @@ table.t .neg{color:var(--red)}
 .fl>.hint{font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sgrid{border:0;box-shadow:var(--sh);background:var(--card);border-radius:var(--r);overflow:hidden}
-.sg{display:grid;align-items:stretch;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--grid);padding:0;font-variant-numeric:tabular-nums}
+.sg{font-size:14px;display:grid;align-items:stretch;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--grid);padding:0;font-variant-numeric:tabular-nums}
 .sg>div{padding:9px 8px;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .sg>div+div{border-left:1px solid var(--grid)}
 .sg.l{grid-template-columns:26px minmax(0,1fr) 56px 82px 58px}
@@ -552,8 +556,9 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
       <h2 class="h">Помощник</h2>
       <div id="ai-body" class="chat"></div>
       <div class="aibar" id="ai-bar">
+        <div class="qk" id="ai-qk"><button data-act="aiQuick" data-q="Сколько сейчас в кассе?">Сколько в кассе</button><button data-act="aiQuick" data-q="Что внесено сегодня?">Что внесено сегодня</button><button data-act="aiQuick" data-q="Кто кому сколько должен по расчёту между партнёрами?">Расчёт партнёров</button><button data-act="aiQuick" data-q="Что на складе заканчивается?">Что на складе мало</button></div>
         <div class="row1"><select class="in" id="ai-model" aria-label="Модель"></select><span id="ai-files" class="rowf" style="flex-wrap:wrap;gap:6px"></span></div>
-        <div class="row2"><button class="btn2 plus" data-act="aiPlus" aria-label="Приложить файл">+</button><input type="file" id="ai-file" hidden multiple accept="image/*,.pdf,.xlsx,.xlsm,.csv,.tsv,.txt"><input class="in" id="ai-text" placeholder="Спроси помощника" autocomplete="off" enterkeyhint="send"><button class="btn" id="ai-send" data-act="aiSend">Отправить</button></div>
+        <div class="row2"><button class="btn2 plus" data-act="aiPlus" aria-label="Приложить файл">+</button><input type="file" id="ai-file" hidden multiple accept="image/*,.pdf,.xlsx,.xlsm,.csv,.tsv,.txt"><input class="in" id="ai-text" placeholder="Спроси…" autocomplete="off" enterkeyhint="send"><button class="btn" id="ai-send" data-act="aiSend">Отправить</button></div>
       </div>
     </section>
 
@@ -602,7 +607,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.13</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.14</div>
       </div>
     </section>
   </main>
@@ -2250,7 +2255,7 @@ const ACT = {
   edp: el => { S.edit.partner = el.dataset.p; renderPT($('#ed-pt'), S.edit.partner, 'edp'); },
   oep: el => { S.oePartner = el.dataset.p; renderPT($('#oe-pt'), S.oePartner, 'oep'); },
   src: el => { S.entry.src = el.dataset.s; updateEntry(); },
-  calNav, calDay, remOn, remOff, remTest, chTab, chNav, aiPlus, aiFileDel, aiModelSet,
+  calNav, calDay, remOn, remOff, remTest, chTab, chNav, aiPlus, aiQuick, aiFileDel, aiModelSet,
   archNow: () => archNow(), archXlsx: el => archXlsx(el), archJson: el => archJson(el),
   drOpen: el => drOpen(el.dataset.k), drDel: el => drDel(el.dataset.k),
   thMode: el => { ARUI.setTheme({ mode: el.dataset.v }); updateLook(); },
@@ -2766,7 +2771,7 @@ const attHtml = m => (Array.isArray(m.attachments) && m.attachments.length) ? `<
 function aiModelSet(el){ const id = el.dataset.id; if(!S.ai.models.some(m => m.id === id)) return; S.ai.model = id; LS.set('ar_model', id); updateAiBar(); updateModelCard(); }
 function updateAiBar(){
   const sel = $('#ai-model'), cur = aiModel();
-  const oh = S.ai.models.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.label)}${m.note ? ' · ' + esc(m.note) : ''}</option>`).join('');
+  const oh = S.ai.models.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
   if(sel.dataset.h !== oh){ sel.innerHTML = oh; sel.dataset.h = oh; }
   const fl = $('#ai-files'), fh = S.ai.files.map((f, i) => `<span class="chip"><span>${esc(f.name)}</span><button data-act="aiFileDel" data-i="${i}" aria-label="Убрать файл">✕</button></span>`).join('');
   if(fl.dataset.h !== fh){ fl.innerHTML = fh; fl.dataset.h = fh; }
@@ -2779,6 +2784,7 @@ function updateModelCard(){
     ${S.ai.models.map(m => `<button class="mopt ${m.id === cur ? 'on' : ''}" data-act="aiModelSet" data-id="${esc(m.id)}"><b>${esc(m.label)}</b><small>${esc(m.note || '')}</small></button>`).join('')}`;
   if(box.dataset.h !== html){ box.innerHTML = html; box.dataset.h = html; }
 }
+function aiQuick(el){ if(S.ai.busy) return; $('#ai-text').value = el.dataset.q; aiSend(); }
 function aiPlus(){ if(S.ai.files.length >= 3){ toast('Не больше 3 файлов за раз'); return; } $('#ai-file').click(); }
 function aiFileDel(el){ S.ai.files.splice(Number(el.dataset.i), 1); updateAiBar(); }
 const aiB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Не удалось прочитать файл ' + f.name)); r.readAsDataURL(f); });
@@ -2843,8 +2849,11 @@ async function aiSend(){
   const model = aiModel();
   inp.value = ''; S.ai.files = []; S.ai.busy = true; S.ai.err = '';
   S.ai.msgs.push({ id: 'tmp', role: 'user', who: S.me, content: text || 'Посмотри вложение.', attachments: files.map(f => ({ name: f.name, kind: f.kind })), created_at: new Date().toISOString() }); updateAi();
-  try { await api('/chat/send', { content: text, model, files }); } catch(e){ S.ai.err = e.message; }
+  let failed = false;
+  try { await api('/chat/send', { content: text, model, files }); } catch(e){ S.ai.err = e.message; failed = true; }
   S.ai.busy = false; await aiPull();
+  // не ушло: возвращаем текст и файлы, чтобы не набирать заново
+  if(failed){ if(!inp.value) inp.value = text; if(!S.ai.files.length){ S.ai.files = files; updateAiBar(); } }
 }
 async function applyOp(op){
   if(op.op === 'addCash') return adapter.addCash(op.rec);
@@ -2985,7 +2994,7 @@ function smPriceForm(id){
       <div class="fl"><span class="hint">Продажа (клиенту)</span><input class="in" id="sp-sell" inputmode="decimal" autocomplete="off" value="${esc(smIn(p && p.sell))}" placeholder="0"></div>
     </div>
     <div class="hint" id="sp-mk"></div>
-    <div class="two">${p ? '<button class="btn2" data-act="smPriceDel">Удалить</button>' : '<span></span>'}<button class="btn" data-act="smPriceSave">Сохранить</button></div>
+    <div class="two"${p ? '' : ' style="grid-template-columns:1fr"'}>${p ? '<button class="btn2" data-act="smPriceDel">Удалить</button>' : ''}<button class="btn" data-act="smPriceSave">Сохранить</button></div>
   </div>`);
   smPriceCurUi();
 }
@@ -3090,7 +3099,7 @@ function smEditRender(){
     <div class="col" style="margin-top:14px">
       <button class="btn" data-act="smSave">Сохранить смету</button>
       <button class="btn2" data-act="smClient">Смета для клиента</button>
-      ${E.id ? '<button class="btn3" data-act="smDel" style="color:var(--red)">Удалить смету</button>' : ''}
+      ${E.id ? '<button class="btn2" data-act="smDup">Сделать копию (новая смета с теми же позициями)</button><button class="btn3" data-act="smDel" style="color:var(--red)">Удалить смету</button>' : ''}
     </div>`;
   smTotals(); smPlanFact();
 }
@@ -3161,6 +3170,14 @@ function smSave(){
   const rec = JSON.parse(JSON.stringify({ kind: 'est', no: E.no || 1, name, client: E.client || '', addr: E.addr || '', objectId: E.objectId || '', rate: Number(E.rate) || 0,
     lines: E.lines, costs: (E.costs || []).filter(c => c.name || Number(c.sum)), terms: E.terms || '', ts: E.ts || Date.now(), createdBy: E.createdBy || S.me, upd: Date.now(), editedBy: S.me }));
   guard(() => E.id ? adapter.updateSmeta(E.id, rec) : adapter.addSmeta(rec), 'Смета сохранена', () => { S.sm.edit = E; S.sm.built = false; updateSmeta(); });
+  smBack();
+}
+function smDup(){
+  const E = S.sm.edit; if(!E || !E.id) return;
+  const nos = smKind('est').map(e => Number(e.no) || 0);
+  const rec = JSON.parse(JSON.stringify({ kind: 'est', no: Math.max(0, ...nos) + 1, name: (E.name || '') + ' (копия)', client: E.client || '', addr: E.addr || '', objectId: '', rate: Number(E.rate) || 0,
+    lines: E.lines, costs: E.costs || [], terms: E.terms || '', ts: Date.now(), createdBy: S.me, upd: Date.now(), editedBy: S.me }));
+  guard(() => adapter.addSmeta(rec), 'Копия создана');
   smBack();
 }
 function smDel(){
@@ -3318,7 +3335,7 @@ function updateSmeta(){
 }
 Object.assign(ACT, {
   smView: el => { S.sm.view = el.dataset.v; S.sm.built = false; S.sm.last = { body: '' }; updateSmeta(); },
-  smNewEst, smOpenEst: el => smOpenEst(el.dataset.id), smBack, smSave, smDel, smClient, smOpenDoc, smDlDoc,
+  smNewEst, smOpenEst: el => smOpenEst(el.dataset.id), smBack, smSave, smDel, smDup, smClient, smOpenDoc, smDlDoc,
   smDelLine: el => { S.sm.edit.lines.splice(Number(el.dataset.i), 1); smEditRender(); },
   smAddCost: () => { S.sm.edit.costs.push({ name: '', sum: 0 }); smEditRender(); const i = S.sm.edit.costs.length - 1, x = document.querySelector(`[data-sm="cname"][data-i="${i}"]`); if(x) x.focus(); },
   smDelCost: el => { S.sm.edit.costs.splice(Number(el.dataset.i), 1); smEditRender(); },
