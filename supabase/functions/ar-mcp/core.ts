@@ -674,13 +674,15 @@ export async function archiveTake(d: Deps, force = false) {
   const age = cur ? now - Date.parse(cur.taken_at) : Infinity;
   if (age < (force ? ARCH_MIN_GAP_MS : ARCH_FRESH_MS)) return { status: "fresh", month, taken_at: cur.taken_at };
   const { objects, cashbox } = await loadAll(d);
-  let stock: Row[] = [], stockOk = true;
+  let stock: Row[] = [], stockOk = true, smeta: Row[] = [], smetaOk = true;
   try { stock = (await d.loadCollection("stock")) || []; } catch { stockOk = false; }
+  try { smeta = (await d.loadCollection("smeta")) || []; } catch { smetaOk = false; } // сметы, долги, обмены, остатки кошельков
   const prev = cur ? (await d.store.select("ar_archive_data", { month }))[0]?.data : null;
   if (!stockOk) stock = Array.isArray(prev?.stock) ? prev.stock : []; // склад не прочитался: оставляем прежнюю копию склада
-  const counts = { objects: objects.length, cashbox: cashbox.length, stock: stock.length, stock_ok: stockOk };
+  if (!smetaOk) smeta = Array.isArray(prev?.smeta) ? prev.smeta : [];
+  const counts = { objects: objects.length, cashbox: cashbox.length, stock: stock.length, stock_ok: stockOk, smeta: smeta.length, smeta_ok: smetaOk };
   if (!objects.length && !cashbox.length && !stock.length && cur && (cur.counts?.objects || cur.counts?.cashbox || cur.counts?.stock)) return { status: "empty_skipped", month };
-  const data = { objects, cashbox, stock };
+  const data = { objects, cashbox, stock, smeta };
   if (JSON.stringify(data).length > ARCH_MAX_CHARS) throw new Error("Копия слишком большая для архива.");
   const taken_at = isoNow(d);
   if (cur) { await d.store.update("ar_archive", { month }, { taken_at, counts }); await d.store.update("ar_archive_data", { month }, { data }); }

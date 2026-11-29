@@ -198,6 +198,7 @@ check('декодер Firestore', d.id === 'abc' && d.n === 5 && d.t[0].amount =
   check('список месяцев без самих данных', r.j.months.length === 1 && r.j.months[0].month === mon && r.j.months[0].data === undefined && r.j.months[0].counts.cashbox === 3, JSON.stringify(r.j));
   r = await call('GET', '/archive/' + mon, undefined, A);
   check('копия месяца содержит объекты, кассу и склад', r.j.ok && r.j.data.objects.length === 1 && r.j.data.objects[0].id === 'o1' && r.j.data.cashbox.length === 3 && r.j.data.stock.length === 4, JSON.stringify(r.j).slice(0, 200));
+  check('копия месяца содержит и коллекцию smeta (сметы, долги, обмены)', Array.isArray(r.j.data.smeta), JSON.stringify(Object.keys(r.j.data)));
   check('в копии нет sandbox-объекта', !JSON.stringify(r.j.data).includes('999999999'));
   r = await call('POST', '/archive/now', {}, A); check('повторное сохранение сразу не дублирует (пауза 5 минут)', r.j.status === 'fresh' && tables.ar_archive.length === 1, JSON.stringify(r.j));
   r = await call('GET', '/archive/2026-13x', undefined, A); check('неверный месяц отклонён', r.status === 400);

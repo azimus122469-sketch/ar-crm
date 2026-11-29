@@ -403,6 +403,15 @@ textarea.in{resize:vertical;font-family:inherit}
 .nudge{margin:0 0 12px;padding:11px 14px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh);font-size:13.5px;color:var(--soft);display:flex;gap:10px;align-items:center}
 .nudge::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--red)}
 .toast .tb{background:transparent;border:0;color:inherit;font-weight:700;text-decoration:underline;margin-left:10px;padding:0 4px}
+#wallets{margin-bottom:12px}
+.wg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.wt{border:0;background:var(--paper);border-radius:14px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--soft)}
+.wt b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.wt b.neg{color:var(--red)}
+.wt.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.wl{font-size:13px;color:var(--soft);margin-top:6px}
+.wl b{color:var(--ink);font-weight:600}
+#entry-wal button,#st-cur2 button{font-size:12.5px}
 /* живость: короткие плавные переходы, без цвета и без шума */
 @keyframes arUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @keyframes arFade{from{opacity:0}to{opacity:1}}
@@ -448,6 +457,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
     <section class="tab on" id="tab-book">
       <div class="banner" id="rem-banner" hidden></div>
       <div class="card" id="hero" hidden></div>
+      <div class="card" id="wallets" hidden></div>
       <div class="nudge" id="nudge" hidden></div>
       <div class="card col" id="entry">
         <div class="rowf">
@@ -464,6 +474,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <button data-act="src" data-s="cash">Из кассы</button>
           <button data-act="src" data-s="own">Из своих</button>
         </div>
+        <div class="fl"><span class="hint">Из какого кошелька</span><div class="seg" id="entry-wal"></div></div>
         <div class="prev" id="preview"></div>
         <select class="in" id="entry-obj" aria-label="К объекту"></select>
         <button class="btn" id="entry-go" data-act="entryGo" disabled>Записать</button>
@@ -507,6 +518,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="fl"><span class="hint">Цена за единицу</span>
             <div class="rowf"><input class="in" id="st-price" inputmode="decimal" autocomplete="off" placeholder="0,27"><div class="seg" id="st-cur" style="flex:none;width:110px"><button data-act="stCur" data-c="uzs">сум</button><button data-act="stCur" data-c="usd">$</button></div></div></div>
           <div class="fl" id="st-rate-row" hidden><span class="hint">Курс, сум за $1</span><input class="in" id="st-rate" inputmode="numeric" autocomplete="off" placeholder="например 12 000"></div>
+          <div class="fl" id="st-wal-box"><span class="hint">Кошелёк</span><select class="in" id="st-wal"></select></div>
           <div class="fl"><span class="hint">Оплата</span>
             <div class="seg" id="st-src"><button data-act="stSrc" data-s="cash">Из кассы</button><button data-act="stSrc" data-s="own">Из своих</button><button data-act="stSrc" data-s="none">В кассу не вносить</button></div></div>
         </div>
@@ -607,7 +619,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.16</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.17</div>
       </div>
     </section>
   </main>
@@ -979,6 +991,163 @@ function updateHeader(){
   else bn.hidden = true;
 }
 
+// ───────────── кошельки и обмен ─────────────
+// Каждая запись кассы и объекта может иметь поле wallet: cash_uzs, card_uzs, cash_usd, card_usd. Нет поля: «наличка сум».
+// Обмен хранится в коллекции smeta (kind: exch): сколько отдали из одного кошелька и сколько получили в другой.
+// Стартовые остатки кошельков тоже в smeta (kind: wstart). Общий остаток в кассе (в сумах) от кошельков не зависит.
+const WALLETS = [
+  { id: 'cash_uzs', name: 'Наличка, сум', short: 'Нал сум', cur: 'UZS' },
+  { id: 'card_uzs', name: 'Карта, сум', short: 'Карта сум', cur: 'UZS' },
+  { id: 'cash_usd', name: 'Наличка, $', short: 'Нал $', cur: 'USD' },
+  { id: 'card_usd', name: 'Карта, $', short: 'Карта $', cur: 'USD' }
+];
+const walletById = id => WALLETS.find(w => w.id === id) || WALLETS[0];
+const walletOf = r => walletById(r && r.wallet).id;
+const fmtV = (v, w) => w.cur === 'USD' ? '$' + fmt2(v) : fmt(v) + ' сум';
+// сколько запись весит в валюте кошелька (для доллара: usd записи, иначе сумма по курсу записи)
+function wAmount(rec, w){
+  if(w.cur === 'USD'){ const u = Number(rec.usd) || 0; if(u > 0) return u; const r = Number(rec.rate) || S.rate || 0; return r > 0 ? (Number(rec.amount) || 0) / r : 0; }
+  return Number(rec.amount) || 0;
+}
+const wStarts = () => (S.smeta.filter(r => r.kind === 'wstart')[0] || {}).starts || {};
+function walletBalances(){
+  const st = wStarts(), b = {};
+  WALLETS.forEach(w => { b[w.id] = Number(st[w.id]) || 0; });
+  S.cashbox.forEach(c => { const w = walletById(c.wallet); b[w.id] += (c.type === 'contribution' ? 1 : -1) * wAmount(c, w); });
+  realObjects().forEach(o => txOf(o).forEach(t => { if(t.type === 'info') return; const w = walletById(t.wallet); b[w.id] += (t.type === 'income' ? 1 : -1) * wAmount(t, w); }));
+  S.smeta.filter(r => r.kind === 'exch').forEach(x => { b[walletById(x.from).id] -= Number(x.give) || 0; b[walletById(x.to).id] += Number(x.get) || 0; });
+  return b;
+}
+// Потрачено за месяц: наличкой и с карты, в сумах (расходы объектов и общие расходы)
+function spendSplit(ym){
+  const out = { cash: 0, card: 0 };
+  const add = (r, ts) => { if(ymOf(ts) !== ym) return; out[walletOf(r).startsWith('cash') ? 'cash' : 'card'] += Number(r.amount) || 0; };
+  S.cashbox.forEach(c => { if(c.type === 'overhead' && tsNum(c.ts)) add(c, tsNum(c.ts)); });
+  realObjects().forEach(o => txOf(o).forEach(t => { if(t.type === 'expense' && Number(t.ts)) add(t, Number(t.ts)); }));
+  return out;
+}
+const exchList = () => S.smeta.filter(r => r.kind === 'exch');
+const exchRate = x => { const a = walletById(x.from), b = walletById(x.to); if(a.cur === b.cur || !(x.give > 0) || !(x.get > 0)) return 0; return a.cur === 'USD' ? x.get / x.give : x.give / x.get; };
+// Средний курс, по которому покупали доллары за сумы
+function avgUsdCost(){
+  let uzs = 0, usd = 0;
+  exchList().forEach(x => { if(walletById(x.from).cur === 'UZS' && walletById(x.to).cur === 'USD'){ uzs += Number(x.give) || 0; usd += Number(x.get) || 0; } });
+  return usd > 0 ? uzs / usd : 0;
+}
+// Курсовая разница при продаже долларов: получено сумов минус (доллары × курс, по которому брали). Только показ, на кассу и прибыль не влияет.
+function exchFx(x){
+  if(walletById(x.from).cur !== 'USD' || walletById(x.to).cur !== 'UZS' || !(Number(x.book) > 0)) return null;
+  return (Number(x.get) || 0) - (Number(x.give) || 0) * Number(x.book);
+}
+const fxTxt = d => (Math.round(d) > 0 ? '+' : '') + fmt(d);
+function updateWallets(){
+  const el = $('#wallets'); if(!el) return;
+  if(!S.cashbox.length && !realObjects().length && !exchList().length){ el.hidden = true; return; }
+  el.hidden = false;
+  const b = walletBalances(), rate = Number(S.rate) || 0, hasStart = S.smeta.some(r => r.kind === 'wstart');
+  const usdBal = b.cash_usd + b.card_usd, total = b.cash_uzs + b.card_uzs + usdBal * rate;
+  const sp = spendSplit(ymOf(Date.now())), ex = exchList(), avg = avgUsdCost();
+  const fxAll = ex.reduce((a, x) => { const d = exchFx(x); return d === null ? a : a + d; }, 0), fxN = ex.filter(x => exchFx(x) !== null).length;
+  const html = `<div class="hero-h"><span>Где лежат деньги</span><span>${S.wf ? '' : 'нажми на кошелёк: покажу его записи'}</span></div>
+    <div class="wg">${WALLETS.map(w => `<button class="wt ${S.wf === w.id ? 'on' : ''}" data-act="wfilter" data-w="${w.id}"><span>${w.name}</span><b class="${b[w.id] < -0.005 ? 'neg' : ''}">${w.cur === 'USD' ? '$' + fmt2(b[w.id]) : fmt(b[w.id])}</b></button>`).join('')}</div>
+    <div class="wl">Всего ≈ <b>${usdBal && !rate ? 'нужен курс доллара' : fmt(total) + ' сум'}</b>${usdBal && rate ? ' (доллар по ' + fmt(rate) + ')' : ''}</div>
+    <div class="wl">За этот месяц потрачено: наличкой <b>${fmt(sp.cash)}</b> · с карты <b>${fmt(sp.card)}</b></div>
+    ${ex.length ? `<div class="wl">${avg ? 'Средний курс покупки $: <b>' + fmt(avg) + '</b>' : ''}${fxN ? (avg ? ' · ' : '') + 'курсовая разница: <b>' + fxTxt(fxAll) + ' сум</b>' : ''}</div>` : ''}
+    ${hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
+    ${S.wf ? `<div class="wl">Показаны записи: <b>${walletById(S.wf).name}</b> <button class="btn3" data-act="wfilter" data-w="${S.wf}" style="padding:0 0 0 6px">Сбросить</button></div>` : ''}
+    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen">Обмен</button><button class="btn2" data-act="rcOpen">Сверка</button></div>`;
+  if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
+}
+// — сверка: впиши реальные остатки, приложение подберёт стартовые —
+function openRecon(){
+  const b = walletBalances();
+  S.sheet = { kind: 'rc' };
+  openSheet(`<div class="sheet-h"><h3>Сверка кошельков</h3><button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div>
+    <div class="col"><div class="hint">Впиши, сколько реально лежит в каждом кошельке сейчас. Приложение запомнит, с чего всё началось, и дальше считает само.</div>
+    ${WALLETS.map(w => `<div class="fl"><span class="hint">${w.name}${w.cur === 'USD' ? ', $' : ''}</span><input class="in" id="rc-${w.id}" inputmode="decimal" autocomplete="off" value="${esc(String(Math.round(b[w.id] * 100) / 100).replace('.', ','))}"></div>`).join('')}
+    <button class="btn" data-act="rcSave">Сохранить</button></div>`);
+}
+function saveRecon(){
+  const b = walletBalances(), old = wStarts(), starts = {};
+  for(const w of WALLETS){
+    const raw = $('#rc-' + w.id).value.trim(), real = raw ? numOf(raw) : b[w.id];
+    if(isNaN(real)){ toast('Кошелёк «' + w.name + '»: впиши число'); return; }
+    const flows = b[w.id] - (Number(old[w.id]) || 0);
+    starts[w.id] = Math.round((real - flows) * 100) / 100;
+  }
+  const cur = S.smeta.filter(r => r.kind === 'wstart')[0];
+  closeSheet();
+  guard(() => cur ? adapter.updateSmeta(cur.id, { starts, ts: Date.now(), editedBy: S.me }) : adapter.addSmeta({ kind: 'wstart', starts, ts: Date.now(), createdBy: S.me }), 'Остатки сохранены');
+}
+// — обмен и перевод между кошельками —
+function openExch(id){
+  const x = id ? exchList().find(r => r.id === id) : null;
+  S.ex = x ? { id, from: walletById(x.from).id, to: walletById(x.to).id, give: String(x.give).replace('.', ','), get: String(x.get).replace('.', ','), book: x.book ? String(x.book).replace('.', ',') : '', date: dayKey(tsNum(x.ts)), note: x.note || '' }
+           : { id: '', from: 'cash_uzs', to: 'cash_usd', give: '', get: '', book: '', date: todayStr(), note: '' };
+  drawEx();
+}
+function readEx(){
+  const E = S.ex; if(!E || !$('#ex-give')) return;
+  E.give = $('#ex-give').value; E.get = $('#ex-get').value; E.date = $('#ex-date').value; E.note = $('#ex-note').value;
+  if($('#ex-book')) E.book = $('#ex-book').value;
+}
+function drawEx(){
+  const E = S.ex, wf = walletById(E.from), wt = walletById(E.to);
+  const seg = (key, cur) => `<div class="seg">${WALLETS.map(w => `<button data-act="exW" data-k="${key}" data-w="${w.id}" class="${cur === w.id ? 'on' : ''}">${w.short}</button>`).join('')}</div>`;
+  const sell = wf.cur === 'USD' && wt.cur === 'UZS';
+  if(sell && !E.book){ const a = avgUsdCost() || Number(S.rate) || 0; if(a) E.book = fmt(a); }
+  S.sheet = { kind: 'ex' };
+  openSheet(`<div class="sheet-h"><h3>${E.id ? 'Изменить обмен' : 'Обмен и перевод'}</h3><button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div>
+    <div class="col">
+      <div class="fl"><span class="hint">Откуда</span>${seg('from', E.from)}</div>
+      <div class="fl"><span class="hint">Куда</span>${seg('to', E.to)}</div>
+      <div class="two"><div class="fl"><span class="hint">Отдал, ${wf.cur === 'USD' ? '$' : 'сум'}</span><input class="in" id="ex-give" inputmode="decimal" autocomplete="off" value="${esc(E.give)}"></div>
+        <div class="fl"><span class="hint">Получил, ${wt.cur === 'USD' ? '$' : 'сум'}</span><input class="in" id="ex-get" inputmode="decimal" autocomplete="off" value="${esc(E.get)}"></div></div>
+      ${sell ? `<div class="fl"><span class="hint">Курс, по которому брали эти доллары (сум за $1)</span><input class="in" id="ex-book" inputmode="numeric" autocomplete="off" value="${esc(E.book)}"></div>` : ''}
+      <div class="two"><div class="fl"><span class="hint">Дата</span><input class="in" id="ex-date" type="date" value="${esc(E.date)}"></div>
+        <div class="fl"><span class="hint">Заметка</span><input class="in" id="ex-note" autocomplete="off" value="${esc(E.note)}" placeholder="например: обменник"></div></div>
+      <div class="prev" id="ex-prev"></div>
+      <div class="two"${E.id ? '' : ' style="grid-template-columns:1fr"'}>${E.id ? '<button class="btn2" style="color:var(--red)" data-act="exDel">Удалить</button>' : ''}<button class="btn" id="ex-go" data-act="exSave">Сохранить</button></div>
+    </div>`);
+  exUi();
+}
+function exRead(){
+  const E = S.ex, wf = walletById(E.from), wt = walletById(E.to);
+  const give = numOf(E.give), get = numOf(E.get), book = E.book ? numOf(E.book) : 0;
+  return { E, wf, wt, give, get, book, ok: give > 0 && get > 0 && wf.id !== wt.id && (wf.cur !== 'USD' || wt.cur !== 'UZS' || book > 0) && /^\d{4}-\d{2}-\d{2}$/.test(E.date) };
+}
+function exUi(){
+  if(!S.ex || !$('#ex-prev')) return;
+  readEx();
+  const { wf, wt, give, get, book, ok } = exRead(), E = S.ex;
+  let t = '';
+  if(wf.id === wt.id) t = '<span class="warn">Выбери два разных кошелька.</span>';
+  else {
+    const r = give > 0 && get > 0 ? exchRate({ from: wf.id, to: wt.id, give, get }) : 0;
+    if(r) t += 'Курс обмена: <b>' + fmt(r) + '</b> сум за $1. ';
+    if(wf.cur === wt.cur && give > 0 && get > 0 && give !== get) t += 'Получено ' + (get < give ? 'меньше' : 'больше') + ' на ' + fmt2(Math.abs(give - get)) + ': разница не записывается как расход. ';
+    const d = exchFx({ from: wf.id, to: wt.id, give, get, book });
+    if(d !== null) t += 'Курсовая разница: <b>' + fxTxt(d) + ' сум</b>.';
+    const bal = walletBalances()[wf.id] + (E.id ? Number((exchList().find(x => x.id === E.id) || {}).give) || 0 : 0);
+    if(give > bal + 1e-6) t += `<div class="warnbox">В кошельке «${wf.name}» ${fmtV(bal, wf)}, не хватает ${fmtV(give - bal, wf)}. Если остатки не сходятся, сделай «Сверку».</div>`;
+  }
+  $('#ex-prev').innerHTML = t; $('#ex-go').disabled = !ok;
+}
+function saveExch(){
+  readEx(); const { E, wf, wt, give, get, book, ok } = exRead(); if(!ok) return;
+  const old = E.id ? exchList().find(x => x.id === E.id) : null;
+  const ts = dateTs(E.date), rec = { kind: 'exch', from: wf.id, to: wt.id, give, get, rate: exchRate({ from: wf.id, to: wt.id, give, get }), book: wf.cur === 'USD' && wt.cur === 'UZS' ? book : 0, note: String(E.note || '').trim(),
+    ts: old && dayKey(tsNum(old.ts)) === E.date ? tsNum(old.ts) : ts, createdBy: old ? (old.createdBy || S.me) : S.me, ...(old ? { editedBy: S.me, editedTs: Date.now() } : {}) };
+  if(wt.cur === 'USD' && wf.cur === 'UZS'){ S.rate = Number(S.rate) || Math.round(give / get); }
+  closeSheet(); S.ex = null;
+  guard(() => E.id ? adapter.updateSmeta(E.id, rec) : adapter.addSmeta(rec), 'Обмен записан');
+}
+function delExch(){
+  const id = S.ex && S.ex.id; if(!id) return;
+  if(!confirm('Удалить обмен? Остатки кошельков пересчитаются.')) return;
+  closeSheet(); S.ex = null; guard(() => adapter.deleteSmeta(id), 'Удалено');
+}
+
 // Единая лента: записи кассы и движения по объектам
 const usdTag = r => (r && r.usd ? ' · $' + fmt2(r.usd) + ' по ' + fmt(r.rate) : '');
 function feedItems(){
@@ -988,16 +1157,23 @@ function feedItems(){
     const plus = c.type === 'contribution';
     const own = c.pairId ? ' · из своих' : '';
     items.push({ key: 'c:' + c.id, ts: tsNum(c.ts), partner: partnerOf(c.partner), desc: c.desc, amount: Number(c.amount) || 0, plus,
-      tag: (KIND_LABEL[c.type] || '') + (c.cat ? ' · ' + stripEmoji(c.cat) : '') + own + usdTag(c),
+      tag: (KIND_LABEL[c.type] || '') + (c.cat ? ' · ' + stripEmoji(c.cat) : '') + own + usdTag(c) + (c.wallet ? ' · ' + walletById(c.wallet).short : ''),
       src: 'cash', id: c.id, rec: c, by: c.createdBy, editedBy: c.editedBy, editedTs: tsNum(c.editedTs) });
   });
   realObjects().forEach(o => txOf(o).forEach(t => {
     if(t.type === 'info' || !t.ts) return;
     const plus = t.type === 'income';
     items.push({ key: 'o:' + o.id + ':' + t.id, ts: Number(t.ts), partner: partnerOf(t.createdBy || o.partner), desc: t.desc, amount: Number(t.amount) || 0, plus,
-      tag: (plus ? 'приход' : 'расход') + ' · ' + o.name + (t.pairId ? ' · из своих' : '') + usdTag(t),
+      tag: (plus ? 'приход' : 'расход') + ' · ' + o.name + (t.pairId ? ' · из своих' : '') + usdTag(t) + (t.wallet ? ' · ' + walletById(t.wallet).short : ''),
       src: 'tx', id: t.id, oid: o.id, rec: t, locked: !!(t.locked || o.locked), by: t.createdBy, editedBy: t.editedBy, editedTs: tsNum(t.editedTs) });
   }));
+  exchList().forEach(x => {
+    const ts = tsNum(x.ts); if(!ts) return;
+    const wf = walletById(x.from), wt = walletById(x.to), fx = exchFx(x), r = exchRate(x);
+    items.push({ key: 'x:' + x.id, ts, partner: partnerOf(x.createdBy), desc: 'Обмен: ' + fmtV(x.give, wf) + ' → ' + fmtV(x.get, wt), amount: 0, plus: false, exch: true,
+      tag: wf.short + ' → ' + wt.short + (r ? ' · курс ' + fmt(r) : '') + (fx !== null ? ' · разница ' + fxTxt(fx) : '') + (x.note ? ' · ' + x.note : ''),
+      src: 'exch', id: x.id, rec: x, by: x.createdBy });
+  });
   items.sort((a, b) => b.ts - a.ts);
   return items;
 }
@@ -1010,6 +1186,7 @@ function sigLine(it){
 function updateFeed(){
   const el = $('#feed');
   let items = feedItems();
+  if(S.wf) items = items.filter(it => it.exch ? (walletById(it.rec.from).id === S.wf || walletById(it.rec.to).id === S.wf) : walletOf(it.rec) === S.wf);
   const q = (S.q || '').trim().toLowerCase();
   if(q) items = items.filter(it => (String(it.desc) + ' ' + it.tag + ' ' + NAMES[it.partner]).toLowerCase().includes(q));
   if(!items.length){ el.innerHTML = q ? '<div class="empty">Ничего не найдено</div>' : '<div class="empty">Пока пусто. Первая запись — в строке выше.</div>'; return; }
@@ -1024,7 +1201,7 @@ function updateFeed(){
       <div class="bd">${LET[it.partner]}</div>
       <div class="rb"><div class="rd">${esc(it.desc)}</div><div class="rt">${esc(it.tag)}</div>${sigLine(it)}
         <div class="acts"><div class="sig" style="margin-bottom:4px">Внёс: ${esc(actor(it.by) || '—')} · ${dtm(it.ts)}</div>${it.locked ? '<span class="rt">Заблокировано</span>' : `<button class="link-ed" data-act="editItem" data-key="${esc(it.key)}">Изменить</button><button class="link-del" data-act="delItem" data-key="${esc(it.key)}">Удалить</button>`}</div></div>
-      <div class="ra ${it.plus ? 'pos' : ''}">${signed(it.amount, it.plus)}</div></div>`;
+      <div class="ra ${it.plus ? 'pos' : ''}">${it.exch ? '⇄' : signed(it.amount, it.plus)}</div></div>`;
   });
   if(open) html += '</div>';
   if(items.length > shown.length) html += `<button class="btn2" data-act="feedMore" style="margin-top:12px">Показать ещё (${items.length - shown.length})</button>`;
@@ -1067,10 +1244,13 @@ function entryState(){
   const kind = S.entry.kind || (p ? p.kind : 'overhead');
   const partner = S.entry.partner || S.me;
   const src = kind === 'overhead' ? S.entry.src : 'cash';
-  return { p, kind, partner, src };
+  const wallet = S.entry.wallet || (p && p.dollars ? 'cash_usd' : (LS.get('ar_wallet') || 'cash_uzs'));
+  return { p, kind, partner, src, wallet };
 }
 function updateEntry(){
-  const { p, kind, partner, src } = entryState();
+  const { p, kind, partner, src, wallet } = entryState();
+  const ew = $('#entry-wal'); const ewh = WALLETS.map(w => `<button data-act="ewal" data-w="${w.id}" class="${wallet === w.id ? 'on' : ''}">${w.short}</button>`).join('');
+  if(ew.dataset.h !== ewh){ ew.innerHTML = ewh; ew.dataset.h = ewh; }
   renderPT($('#entry-pt'), partner, 'ept');
   $$('#entry-kind button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
   $('#entry-obj').hidden = kind !== 'overhead';
@@ -1092,6 +1272,10 @@ function updateEntry(){
   bits.push(KIND_LABEL[kind] + (src === 'own' ? ' из своих' : ''));
   if(kind === 'overhead' && !S.entry.objectId && p.cat && !/Прочее/.test(p.cat)) bits.push('<span class="hint">' + esc(stripEmoji(p.cat)) + '</span>');
   let warns = p.warn.filter(w => !(p.dollars && /курс/.test(w))).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  if(p.amount && (kind === 'overhead' || kind === 'draw') && src === 'cash'){
+    const w = walletById(wallet), need = wAmount({ amount: p.amount, usd: p.usd, rate: p.rate }, w), have = walletBalances()[w.id];
+    if(need > have + 1e-6) warns += `<div class="warnbox">В кошельке «${w.name}» ${fmtV(Math.max(have, 0), w)}, не хватает ${fmtV(need - Math.max(have, 0), w)}. Выбери другой кошелёк или сделай обмен.</div>`;
+  }
   if(kind === 'overhead' && p.kind === 'contribution') warns += `<div class="warnbox">Похоже, ты кладёшь деньги в кассу. Это «Вложил», а не расход.<br><button data-act="kind" data-k="contribution">Записать как «Вложил»</button></div>`;
   if(p.amount){
     const m = calc(), have = Math.max(m.left, 0);
@@ -1460,7 +1644,7 @@ function updateMore(){
   updateModelCard(); updateLook();
 }
 function updateAll(){
-  updateHeader(); updateHero(); updateFeed(); updateObjOptions(); updateEntry(); updateObjects(); updateSums(); updateMore(); updateSheetLive(); updateReportMonths(); updateCabinet(); updateAi(); updateArchive(); updateStock(); updateSmeta(); updateCal(); updateCharts(); updateRem(); remCheck(); drRender();
+  updateHeader(); updateHero(); updateWallets(); updateFeed(); updateObjOptions(); updateEntry(); updateObjects(); updateSums(); updateMore(); updateSheetLive(); updateReportMonths(); updateCabinet(); updateAi(); updateArchive(); updateStock(); updateSmeta(); updateCal(); updateCharts(); updateRem(); remCheck(); drRender();
 }
 
 // ───────────── записи ─────────────
@@ -1471,7 +1655,7 @@ async function guard(promiseFn, okMsg, onFail){
 }
 const usdFields = p => (p && p.usd ? { usd: p.usd, rate: p.rate } : {});
 function entryGo(){
-  const { p, kind, partner, src } = entryState();
+  const { p, kind, partner, src, wallet } = entryState();
   if(!p || !p.amount || !p.desc) return;
   const oid = S.entry.objectId, now = Date.now();
   const uf = usdFields(p);
@@ -1479,25 +1663,25 @@ function entryGo(){
   if(kind === 'overhead' && src === 'own'){
     // «из своих»: вложение и расход одной парой. Касса не меняется, партнёру засчитывается вложение.
     const pairId = 'p' + newId();
-    const contrib = { type: 'contribution', desc: 'Вложил для: ' + p.desc, amount: p.amount, partner, cat: '', createdBy: S.me, ts: now, pairId, ...uf };
+    const contrib = { type: 'contribution', desc: 'Вложил для: ' + p.desc, amount: p.amount, partner, cat: '', createdBy: S.me, ts: now, pairId, wallet, ...uf };
     let spend;
     if(oid){
-      const tx = { id: newId(), ts: now + 1, desc: p.desc, amount: p.amount, type: 'expense', cat: guessTxCat('expense', p.desc), createdBy: partner, locked: false, pairId, ...uf };
+      const tx = { id: newId(), ts: now + 1, desc: p.desc, amount: p.amount, type: 'expense', cat: guessTxCat('expense', p.desc), createdBy: partner, locked: false, pairId, wallet, ...uf };
       spend = () => adapter.addTx(oid, tx);
     } else {
-      const rec = { type: 'overhead', desc: p.desc, amount: p.amount, partner, cat: p.cat, createdBy: S.me, ts: now + 1, pairId, ...uf };
+      const rec = { type: 'overhead', desc: p.desc, amount: p.amount, partner, cat: p.cat, createdBy: S.me, ts: now + 1, pairId, wallet, ...uf };
       spend = () => adapter.addCash(rec);
     }
     job = () => Promise.all([adapter.addCash(contrib), spend()]);
   } else if(kind === 'overhead' && oid){
-    const tx = { id: newId(), ts: now, desc: p.desc, amount: p.amount, type: 'expense', cat: guessTxCat('expense', p.desc), createdBy: partner, locked: false, ...uf };
+    const tx = { id: newId(), ts: now, desc: p.desc, amount: p.amount, type: 'expense', cat: guessTxCat('expense', p.desc), createdBy: partner, locked: false, wallet, ...uf };
     job = () => adapter.addTx(oid, tx);
   } else {
-    const rec = { type: kind, desc: p.desc, amount: p.amount, partner, cat: kind === 'overhead' ? p.cat : '', createdBy: S.me, ts: now, ...uf };
+    const rec = { type: kind, desc: p.desc, amount: p.amount, partner, cat: kind === 'overhead' ? p.cat : '', createdBy: S.me, ts: now, wallet, ...uf };
     job = () => adapter.addCash(rec);
   }
   const keepText = $('#entry-text').value;
-  $('#entry-text').value = ''; S.entry.kind = null; S.entry.src = 'cash';
+  $('#entry-text').value = ''; S.entry.kind = null; S.entry.src = 'cash'; S.entry.wallet = null;
   // не записалось: возвращаем текст в поле, чтобы не набирать заново
   guard(job, null, () => { const f = $('#entry-text'); if(!f.value){ f.value = keepText; updateEntry(); } });
   toast('Записано', { label: 'Отменить', fn: () => undoEntry(now) });
@@ -1523,12 +1707,13 @@ function delItem(key){
   const msg = stRecs.length ? 'Удалить «' + it.desc + '» и запись прихода на складе?' : group.length > 1 ? 'Удалить «' + it.desc + '» вместе со связанной записью (вложение и расход «из своих»)?' : 'Удалить запись «' + it.desc + '»? Остаток и доли пересчитаются.';
   if(!confirm(msg)) return;
   S.openRow = null;
-  guard(() => Promise.all([...group.map(g => g.src === 'cash' ? adapter.deleteCash(g.id) : adapter.removeTx(g.oid, g.rec)), ...stRecs.map(r => adapter.deleteStock(r.id))]), 'Удалено');
+  guard(() => Promise.all([...group.map(g => g.src === 'cash' ? adapter.deleteCash(g.id) : g.src === 'exch' ? adapter.deleteSmeta(g.id) : adapter.removeTx(g.oid, g.rec)), ...stRecs.map(r => adapter.deleteStock(r.id))]), 'Удалено');
 }
 
 // ───────────── правка записи ─────────────
 function openEdit(key){
   const it = findItem(key); if(!it) return;
+  if(it.src === 'exch'){ openExch(it.id); return; }
   if(it.locked){ toast('Запись заблокирована'); return; }
   if(it.rec.stockId){ toast('Это закупка со склада. Исправь её в разделе «Склад»: удали и запиши заново'); return; }
   S.sheet = { kind: 'edit', key }; S.edit = { partner: it.partner };
@@ -1542,6 +1727,7 @@ function openEdit(key){
       <input class="in" id="ed-amt" inputmode="decimal" value="${esc(usd ? it.rec.usd : it.amount)}" autocomplete="off" aria-label="${usd ? 'Сумма, $' : 'Сумма, сум'}">
       <div class="hint">${usd ? 'Сумма в долларах' : 'Сумма в сумах (можно «425 тыс»)'}</div>
       ${usd ? `<div class="ratebox"><span class="hint">Курс, сум за $1</span><input class="in" id="ed-rate" inputmode="numeric" value="${esc(fmt(it.rec.rate))}" autocomplete="off"></div>` : ''}
+      <div class="fl"><span class="hint">Кошелёк</span><select class="in" id="ed-wal">${WALLETS.map(w => `<option value="${w.id}"${w.id === walletOf(it.rec) ? ' selected' : ''}>${w.name}</option>`).join('')}</select></div>
       ${it.src === 'tx' && !it.rec.pairId ? `<div class="fl"><span class="hint">Объект</span><select class="in" id="ed-obj">${realObjects().filter(o => !o.locked && (o.status !== 'cancelled' || o.id === it.oid)).map(o => `<option value="${esc(o.id)}"${o.id === it.oid ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>` : ''}
       ${it.rec.pairId ? '<div class="hint">Запись «из своих»: вложение и расход изменятся вместе.</div>' : ''}
       <button class="btn" data-act="saveEdit">Сохранить</button>
@@ -1564,14 +1750,14 @@ function saveEdit(){
   const newOid = $('#ed-obj') ? $('#ed-obj').value : '';
   if(it.src === 'tx' && newOid && newOid !== it.oid && !it.rec.pairId){
     // другой объект: сначала добавляем запись туда, потом убираем из старого
-    const moved = { ...it.rec, desc, amount, ...(usdRec ? { usd, rate } : {}), ...edit, createdBy: partner };
+    const moved = { ...it.rec, desc, amount, wallet: $('#ed-wal').value, ...(usdRec ? { usd, rate } : {}), ...edit, createdBy: partner };
     closeSheet(); S.openRow = null;
     guard(async () => { await adapter.addTx(newOid, moved); await adapter.removeTx(it.oid, it.rec); }, 'Перенесено на другой объект');
     return;
   }
   const group = it.rec.pairId ? pairItems(it.rec.pairId) : [it];
   const jobs = group.map(g => {
-    const base = { desc: g.src === 'cash' && g.rec.pairId && g.rec.type === 'contribution' ? 'Вложил для: ' + desc : desc, amount, ...(usdRec ? { usd, rate } : {}), ...edit };
+    const base = { desc: g.src === 'cash' && g.rec.pairId && g.rec.type === 'contribution' ? 'Вложил для: ' + desc : desc, amount, wallet: $('#ed-wal').value, ...(usdRec ? { usd, rate } : {}), ...edit };
     return g.src === 'cash' ? adapter.updateCash(g.id, { ...base, partner }) : adapter.editTx(g.oid, g.id, { ...base, createdBy: partner });
   });
   closeSheet(); S.openRow = null;
@@ -1627,6 +1813,7 @@ function renderObjSheet(){
     $('#sh-add').innerHTML = `<div class="card col">
       <div class="seg" id="sh-type"><button data-act="txType" data-t="income">Приход</button><button data-act="txType" data-t="expense">Расход</button><button data-act="txType" data-t="info">Заметка</button></div>
       <input class="in" id="sh-text" placeholder="205 тыс монтаж  ·  или  50$ клей" autocomplete="off">
+      <select class="in" id="sh-wal" aria-label="Кошелёк">${WALLETS.map(w => `<option value="${w.id}"${w.id === (LS.get('ar_wallet') || 'cash_uzs') ? ' selected' : ''}>${w.name}</option>`).join('')}</select>
       <div class="ratebox" id="sh-rate-row" hidden><span class="hint">Курс, сум за $1</span><input class="in" id="sh-rate" inputmode="numeric" autocomplete="off" placeholder="например 12 000"></div>
       <div class="prev" id="sh-prev"></div>
       <button class="btn" id="sh-go" data-act="addTx" disabled>Добавить</button></div>`;
@@ -1665,7 +1852,7 @@ function addSheetTx(){
   if(type === 'info'){ if(!raw.trim()) return; tx = { id: newId(), ts: Date.now(), desc: raw.trim(), amount: 0, type: 'info', cat: '📝 Прочее', createdBy: S.me, locked: false }; }
   else {
     const p = parseLine(raw, S.rate); if(!p || !p.amount || !p.desc) return;
-    tx = { id: newId(), ts: Date.now(), desc: p.desc, amount: p.amount, type, cat: guessTxCat(type, p.desc), createdBy: S.me, locked: false, ...usdFields(p) };
+    tx = { id: newId(), ts: Date.now(), desc: p.desc, amount: p.amount, type, cat: guessTxCat(type, p.desc), createdBy: S.me, locked: false, wallet: ($('#sh-wal') || {}).value || 'cash_uzs', ...usdFields(p) };
   }
   const keepTx = $('#sh-text').value;
   $('#sh-text').value = ''; updateSheetEntry();
@@ -1846,6 +2033,9 @@ function updateStock(){
     const rr = $('#st-rate-row'), ri = $('#st-rate'); rr.hidden = out || st.cur !== 'usd';
     if(!rr.hidden && document.activeElement !== ri && !ri.value) ri.value = S.rate ? fmt(S.rate) : '';
     $('#st-price').placeholder = st.cur === 'usd' ? '0,27' : '3 240';
+    const sw = $('#st-wal'), swh = WALLETS.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+    if(sw.dataset.h !== swh){ sw.innerHTML = swh; sw.dataset.h = swh; sw.value = LS.get('ar_wallet') || 'cash_uzs'; }
+    $('#st-wal-box').hidden = out || st.src === 'none';
     const so = $('#st-obj'), cur = so.value;
     const oh = ['<option value="">Без объекта</option>'].concat(realObjects().filter(o => o.status !== 'cancelled').map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`)).join('');
     if(so.dataset.h !== oh){ so.innerHTML = oh; so.dataset.h = oh; so.value = realObjects().some(o => o.id === cur) ? cur : ''; }
@@ -1898,6 +2088,7 @@ function stockOpen(kind){
   if(!$('#st-mat').value) $('#st-mat').focus();
 }
 function stockClear(){ ['#st-mat', '#st-qty', '#st-price'].forEach(i => { $(i).value = ''; }); S.stk.unitTouched = false; }
+const stWallet = () => ($('#st-wal') || {}).value || 'cash_uzs';
 function stockGo(){
   const R = stockRead(); if(!R.ok) return;
   const now = R.ts, sid = 's' + newId(), partner = R.partner;
@@ -1906,11 +2097,11 @@ function stockGo(){
     const rec = { kind: 'in', sid, ts: now, material: R.name, unit: R.unit, qty: R.qty, price, sum: R.sum, partner, src: S.stk.src, createdBy: S.me, ...uf };
     const desc = 'Закуп: ' + R.name + ' ' + fmt2(R.qty) + ' ' + R.unit;
     const jobs = [() => adapter.addStock(rec)];
-    if(S.stk.src === 'cash') jobs.push(() => adapter.addCash({ type: 'overhead', desc, amount: R.sum, partner, cat: '📦 Закуп материала', createdBy: S.me, ts: now + 1, stockId: sid, ...tot }));
+    if(S.stk.src === 'cash') jobs.push(() => adapter.addCash({ type: 'overhead', desc, amount: R.sum, partner, cat: '📦 Закуп материала', createdBy: S.me, ts: now + 1, stockId: sid, wallet: stWallet(), ...tot }));
     if(S.stk.src === 'own'){
       const pairId = 'p' + newId();
-      jobs.push(() => adapter.addCash({ type: 'contribution', desc: 'Вложил для: ' + desc, amount: R.sum, partner, cat: '', createdBy: S.me, ts: now + 1, pairId, stockId: sid, ...tot }));
-      jobs.push(() => adapter.addCash({ type: 'overhead', desc, amount: R.sum, partner, cat: '📦 Закуп материала', createdBy: S.me, ts: now + 2, pairId, stockId: sid, ...tot }));
+      jobs.push(() => adapter.addCash({ type: 'contribution', desc: 'Вложил для: ' + desc, amount: R.sum, partner, cat: '', createdBy: S.me, ts: now + 1, pairId, stockId: sid, wallet: stWallet(), ...tot }));
+      jobs.push(() => adapter.addCash({ type: 'overhead', desc, amount: R.sum, partner, cat: '📦 Закуп материала', createdBy: S.me, ts: now + 2, pairId, stockId: sid, wallet: stWallet(), ...tot }));
     }
     if(R.usd){ S.rate = R.rate; LS.set('ar_rate', String(R.rate)); }
     guard(() => Promise.all(jobs.map(j => j())), 'Приход записан');
@@ -2117,7 +2308,7 @@ function drSheetKey(){
   return null;
 }
 function drState(kind){
-  if(kind === 'entry') return { k: S.entry.kind, p: S.entry.partner, s: S.entry.src, o: S.entry.objectId };
+  if(kind === 'entry') return { k: S.entry.kind, p: S.entry.partner, s: S.entry.src, o: S.entry.objectId, w: S.entry.wallet };
   if(kind === 'stock') return { k: S.stk.kind, c: S.stk.cur, s: S.stk.src, p: S.stk.partner, u: S.stk.unit };
   if(kind === 'new') return { t: NEW.type, p: NEW.partner };
   if(kind === 'obj') return { t: S.sheetTx.type };
@@ -2126,7 +2317,7 @@ function drState(kind){
 }
 function drSetState(kind, x){
   x = x || {};
-  if(kind === 'entry'){ S.entry.kind = x.k || null; S.entry.partner = x.p || null; S.entry.src = x.s || 'cash'; S.entry.objectId = x.o || ''; }
+  if(kind === 'entry'){ S.entry.kind = x.k || null; S.entry.partner = x.p || null; S.entry.src = x.s || 'cash'; S.entry.objectId = x.o || ''; S.entry.wallet = x.w || null; }
   if(kind === 'stock'){ S.stk.kind = x.k || 'in'; S.stk.cur = x.c || 'uzs'; S.stk.src = x.s || 'cash'; S.stk.partner = x.p || null; if(x.u){ S.stk.unit = x.u; S.stk.unitTouched = true; } }
   if(kind === 'new'){ NEW.type = x.t === 'project' ? 'project' : 'measure'; NEW.partner = x.p || S.me; }
   if(kind === 'obj'){ S.sheetTx.type = ['income', 'expense', 'info'].includes(x.t) ? x.t : 'expense'; }
@@ -2284,6 +2475,10 @@ const ACT = {
   stRec: el => openStockRec(el.dataset.id),
   stDel: el => stockDel(el.dataset.id),
   stEdit: el => openStockEdit(el.dataset.id), stEditSave: el => stockEditSave(el.dataset.id),
+  ewal: el => { S.entry.wallet = el.dataset.w; LS.set('ar_wallet', el.dataset.w); updateEntry(); },
+  wfilter: el => { S.wf = S.wf === el.dataset.w ? null : el.dataset.w; S.feedN = 60; updateWallets(); updateFeed(); },
+  exOpen: () => openExch(''), rcOpen: openRecon, rcSave: saveRecon, exSave: saveExch, exDel: delExch,
+  exW: el => { readEx(); S.ex[el.dataset.k] = el.dataset.w; drawEx(); },
   stMin: el => stockSaveMin(el.dataset.key),
   row: (el, e) => { if(e.target.closest('[data-act="delItem"],[data-act="editItem"]')) return; const k = el.dataset.key; S.openRow = S.openRow === k ? null : k; updateFeed(); },
   feedMore: () => { S.feedN = (S.feedN || 60) + 60; updateFeed(); },
@@ -2350,6 +2545,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
 window.addEventListener('pagehide', () => { clearTimeout(drTimer); drSync(); });
 document.addEventListener('input', e => {
   const id = e.target.id;
+  if(id && id.startsWith('ex-')) exUi();
   if(id === 'lk-a'){ ARUI.setTheme({ alpha: 100 - Number(e.target.value) }); updateLook(); }
   if(id === 'lk-b'){ ARUI.setTheme({ blur: Number(e.target.value) }); updateLook(); }
   if(id && id.startsWith('st-')){
