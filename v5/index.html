@@ -607,7 +607,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.15</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.16</div>
       </div>
     </section>
   </main>
@@ -692,7 +692,7 @@ function parseLine(raw, rate){
   out.desc = rest.replace(/\s+/g, ' ').replace(/^[\s\-–—.,:;·]+|[\s\-–—.,:;·]+$/g, '').trim();
   const low = ' ' + text.toLowerCase() + ' ';
   if(/(?:^|[^\p{L}])(?:забра\p{L}*|взял\p{L}*|себе)(?:[^\p{L}]|$)/u.test(low)) out.kind = 'draw';
-  else if(/(?:^|[^\p{L}])(?:вложи\p{L}*|внёс|внес|внесла)(?:[^\p{L}]|$)/u.test(low)) out.kind = 'contribution';
+  else if(/(?:^|[^\p{L}])(?:вложи\p{L}*|внёс|внес|внесла|положи\p{L}*|пополни\p{L}*)(?:[^\p{L}]|$)|(?:^|[^\p{L}])в кассу(?:[^\p{L}]|$)/u.test(low)) out.kind = 'contribution';
   const catRules = [
     [/бензин|заправ|мойк/, '🚗 Машина / бензин'],
     [/реклам|таргет|продвиж/, '🎯 Таргет / продвижение'],
@@ -1092,6 +1092,7 @@ function updateEntry(){
   bits.push(KIND_LABEL[kind] + (src === 'own' ? ' из своих' : ''));
   if(kind === 'overhead' && !S.entry.objectId && p.cat && !/Прочее/.test(p.cat)) bits.push('<span class="hint">' + esc(stripEmoji(p.cat)) + '</span>');
   let warns = p.warn.filter(w => !(p.dollars && /курс/.test(w))).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  if(kind === 'overhead' && p.kind === 'contribution') warns += `<div class="warnbox">Похоже, ты кладёшь деньги в кассу. Это «Вложил», а не расход.<br><button data-act="kind" data-k="contribution">Записать как «Вложил»</button></div>`;
   if(p.amount){
     const m = calc(), have = Math.max(m.left, 0);
     if(kind === 'overhead' && src === 'cash' && p.amount > have)
@@ -1541,6 +1542,7 @@ function openEdit(key){
       <input class="in" id="ed-amt" inputmode="decimal" value="${esc(usd ? it.rec.usd : it.amount)}" autocomplete="off" aria-label="${usd ? 'Сумма, $' : 'Сумма, сум'}">
       <div class="hint">${usd ? 'Сумма в долларах' : 'Сумма в сумах (можно «425 тыс»)'}</div>
       ${usd ? `<div class="ratebox"><span class="hint">Курс, сум за $1</span><input class="in" id="ed-rate" inputmode="numeric" value="${esc(fmt(it.rec.rate))}" autocomplete="off"></div>` : ''}
+      ${it.src === 'tx' && !it.rec.pairId ? `<div class="fl"><span class="hint">Объект</span><select class="in" id="ed-obj">${realObjects().filter(o => !o.locked && (o.status !== 'cancelled' || o.id === it.oid)).map(o => `<option value="${esc(o.id)}"${o.id === it.oid ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>` : ''}
       ${it.rec.pairId ? '<div class="hint">Запись «из своих»: вложение и расход изменятся вместе.</div>' : ''}
       <button class="btn" data-act="saveEdit">Сохранить</button>
     </div>`);
@@ -1559,6 +1561,14 @@ function saveEdit(){
     amount = Math.round(usd * rate); S.rate = rate; LS.set('ar_rate', String(rate));
   } else amount = Math.round(amt);
   const partner = S.edit.partner, edit = { editedBy: S.me, editedTs: Date.now() };
+  const newOid = $('#ed-obj') ? $('#ed-obj').value : '';
+  if(it.src === 'tx' && newOid && newOid !== it.oid && !it.rec.pairId){
+    // другой объект: сначала добавляем запись туда, потом убираем из старого
+    const moved = { ...it.rec, desc, amount, ...(usdRec ? { usd, rate } : {}), ...edit, createdBy: partner };
+    closeSheet(); S.openRow = null;
+    guard(async () => { await adapter.addTx(newOid, moved); await adapter.removeTx(it.oid, it.rec); }, 'Перенесено на другой объект');
+    return;
+  }
   const group = it.rec.pairId ? pairItems(it.rec.pairId) : [it];
   const jobs = group.map(g => {
     const base = { desc: g.src === 'cash' && g.rec.pairId && g.rec.type === 'contribution' ? 'Вложил для: ' + desc : desc, amount, ...(usdRec ? { usd, rate } : {}), ...edit };
