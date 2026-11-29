@@ -607,7 +607,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.14</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.15</div>
       </div>
     </section>
   </main>
@@ -854,13 +854,15 @@ async function liveAdapter(){
     removeTx: (oid, tx) => fs.updateDoc(fs.doc(db, 'objects', oid), { transactions: fs.arrayRemove(tx) }),
     setStatus: (oid, s) => fs.updateDoc(fs.doc(db, 'objects', oid), { status: s, statusTs: fs.serverTimestamp() }),
     updateObject: (oid, patch) => fs.updateDoc(fs.doc(db, 'objects', oid), patch),
+    // id известен сразу, запись уходит в базу сама (работает и без сети)
+    createObject: obj => { const ref = fs.doc(fs.collection(db, 'objects')); return { id: ref.id, done: fs.setDoc(ref, { ...obj, statusTs: fs.serverTimestamp(), createdAt: fs.serverTimestamp() }) }; },
     updateStock: (id, patch) => fs.updateDoc(fs.doc(db, 'stock', id), patch)
   };
 }
 function offlineAdapter(e){
   const fail = () => Promise.reject(new Error('нет связи с базой'));
   return { mode: 'live', subscribe(on){ on.conn('err', 'Не удалось загрузить базу. Проверь интернет и открой приложение заново.'); },
-    addCash: fail, addStock: fail, addSmeta: fail, updateSmeta: fail, deleteSmeta: fail, deleteStock: fail, deleteCash: fail, updateCash: fail, editTx: fail, addObject: fail, addTx: fail, removeTx: fail, setStatus: fail, updateObject: fail, updateStock: fail };
+    addCash: fail, addStock: fail, addSmeta: fail, updateSmeta: fail, deleteSmeta: fail, deleteStock: fail, deleteCash: fail, updateCash: fail, editTx: fail, addObject: fail, addTx: fail, removeTx: fail, setStatus: fail, updateObject: fail, updateStock: fail, createObject: () => ({ id: '', done: fail() }) };
 }
 // Демо: всё в памяти, в базу ничего не пишется
 function demoAdapter(){
@@ -934,6 +936,7 @@ function demoAdapter(){
     removeTx(oid, tx){ const o = objects.find(x => x.id === oid); if(o) o.transactions = o.transactions.filter(t => t.id !== tx.id); return ok(); },
     setStatus(oid, s){ const o = objects.find(x => x.id === oid); if(o) o.status = s; return ok(); },
     updateObject(oid, patch){ const o = objects.find(x => x.id === oid); if(o) Object.assign(o, patch); return ok(); },
+    createObject(obj){ const id = uid(); objects.unshift({ id, ...obj }); return { id, done: ok() }; },
     updateStock(id, patch){ const r = stock.find(x => x.id === id); if(r) Object.assign(r, patch); return ok(); }
   };
 }
@@ -1011,10 +1014,11 @@ function updateFeed(){
   if(q) items = items.filter(it => (String(it.desc) + ' ' + it.tag + ' ' + NAMES[it.partner]).toLowerCase().includes(q));
   if(!items.length){ el.innerHTML = q ? '<div class="empty">Ничего не найдено</div>' : '<div class="empty">Пока пусто. Первая запись — в строке выше.</div>'; return; }
   const shown = items.slice(0, S.feedN || 60);
+  const dayNet = {}; items.forEach(it => { const k = dayKey(it.ts); dayNet[k] = (dayNet[k] || 0) + (it.plus ? 1 : -1) * it.amount; });
   let html = '', last = '', open = false;
   shown.forEach(it => {
     const k = dayKey(it.ts);
-    if(k !== last){ if(open) html += '</div>'; html += `<div class="day">${dayTitle(it.ts)}<span class="hint">${weekday(it.ts)}</span></div><div class="dg">`; open = true; last = k; }
+    if(k !== last){ if(open) html += '</div>'; html += `<div class="day">${dayTitle(it.ts)}<span class="hint">${weekday(it.ts)} · итог дня <b class="num">${signed(dayNet[k], dayNet[k] >= 0)}</b></span></div><div class="dg">`; open = true; last = k; }
     const isOpen = S.openRow === it.key;
     html += `<div class="row ${isOpen ? 'open' : ''}" data-act="row" data-key="${esc(it.key)}">
       <div class="bd">${LET[it.partner]}</div>
@@ -1929,7 +1933,43 @@ function openStockRec(id){
     ${inn ? kv('Цена за единицу', fmt2(r.price) + ' сум' + (r.usd ? ' ($' + fmt2(r.usd) + ' по ' + fmt(r.rate) + ')' : '')) : kv('Цена (средняя)', fmt2(r.price) + ' сум')}
     ${kv('Сумма', fmt(r.sum) + ' сум')}${inn ? kv('Оплата', r.src === 'own' ? 'из своих (' + NAMES[partnerOf(r.partner)] + ')' : r.src === 'none' ? 'в кассу не вносилось' : 'из кассы') : (r.objectName ? kv('Объект', esc(r.objectName)) : '')}
     ${kv('Внёс', esc(actor(r.createdBy) || '—'))}
-    <button class="btn2" style="margin-top:14px;color:var(--red);border-color:var(--red)" data-act="stDel" data-id="${esc(id)}">Удалить запись</button>`);
+    <div class="two" style="margin-top:14px"><button class="btn2" data-act="stEdit" data-id="${esc(id)}">Изменить</button><button class="btn2" style="color:var(--red)" data-act="stDel" data-id="${esc(id)}">Удалить</button></div>`);
+}
+// Правка записи склада: количество и цена. Связанные записи кассы пересчитываются вместе с ней.
+function openStockEdit(id){
+  const r = S.stock.find(x => x.id === id); if(!r) return;
+  const inn = r.kind === 'in', usd = inn && !!r.usd;
+  S.sheet = { kind: 'sedit', id };
+  openSheet(`<div class="sheet-h"><h3>Изменить: ${esc(r.material)}</h3><button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div>
+    <div class="col">
+      <div class="fl"><span class="hint">Количество, ${esc(r.unit || '')}</span><input class="in" id="se-qty" inputmode="decimal" value="${esc(String(r.qty).replace('.', ','))}" autocomplete="off"></div>
+      ${inn ? `<div class="fl"><span class="hint">Цена за единицу, ${usd ? '$' : 'сум'}</span><input class="in" id="se-price" inputmode="decimal" value="${esc(String(usd ? r.usd : r.price).replace('.', ','))}" autocomplete="off"></div>` : '<div class="hint">Цена при списании средняя по складу, её не меняют.</div>'}
+      ${inn && (S.cashbox.some(c => c.stockId === r.sid)) ? '<div class="hint">Запись в кассе изменится вместе с этой.</div>' : ''}
+      <button class="btn" data-act="stEditSave" data-id="${esc(id)}">Сохранить</button>
+    </div>`);
+}
+function stockEditSave(id){
+  const r = S.stock.find(x => x.id === id); if(!r) return;
+  const inn = r.kind === 'in', usd = inn && !!r.usd, qty = numOf($('#se-qty').value);
+  if(!(qty > 0)){ toast('Количество: число больше нуля'); return; }
+  const e = stockModelNow().find(x => x.key === matKey(r.material)), old = Number(r.qty) || 0;
+  if(inn && e && r3(e.left - old + qty) < 0){ toast('Нельзя: уже списано больше, чем станет в приходе'); return; }
+  if(!inn && e && qty > r3(e.left + old)){ toast('На складе не хватает: можно не больше ' + fmt2(r3(e.left + old))); return; }
+  let priceUzs = Number(r.price) || 0, priceUsd = r.usd;
+  if(inn){
+    const pv = numOf($('#se-price').value);
+    if(!(pv > 0)){ toast('Цена: число больше нуля'); return; }
+    if(usd){ priceUsd = pv; priceUzs = Math.round(pv * (Number(r.rate) || 0) * 100) / 100; } else priceUzs = pv;
+  }
+  const sum = Math.round(qty * priceUzs), edit = { editedBy: S.me, editedTs: Date.now() };
+  const jobs = [() => adapter.updateStock(id, { qty, sum, ...(inn ? { price: priceUzs, ...(usd ? { usd: priceUsd } : {}) } : {}), ...edit })];
+  if(inn && r.sid){
+    const tot = usd ? { usd: Math.round(qty * priceUsd * 100) / 100 } : {};
+    const desc = 'Закуп: ' + r.material + ' ' + fmt2(qty) + ' ' + (r.unit || '');
+    S.cashbox.filter(c => c.stockId === r.sid).forEach(c => jobs.push(() => adapter.updateCash(c.id, { amount: sum, desc: c.type === 'contribution' ? 'Вложил для: ' + desc : desc, ...tot, ...edit })));
+  }
+  closeSheet(true);
+  guard(() => Promise.all(jobs.map(j => j())), 'Сохранено');
 }
 function openMat(key){
   const e = stockModelNow().find(x => x.key === key); if(!e) return;
@@ -2233,6 +2273,7 @@ const ACT = {
   stMat: el => openMat(el.dataset.key),
   stRec: el => openStockRec(el.dataset.id),
   stDel: el => stockDel(el.dataset.id),
+  stEdit: el => openStockEdit(el.dataset.id), stEditSave: el => stockEditSave(el.dataset.id),
   stMin: el => stockSaveMin(el.dataset.key),
   row: (el, e) => { if(e.target.closest('[data-act="delItem"],[data-act="editItem"]')) return; const k = el.dataset.key; S.openRow = S.openRow === k ? null : k; updateFeed(); },
   feedMore: () => { S.feedN = (S.feedN || 60) + 60; updateFeed(); },
@@ -3099,6 +3140,7 @@ function smEditRender(){
     <div class="col" style="margin-top:14px">
       <button class="btn" data-act="smSave">Сохранить смету</button>
       <button class="btn2" data-act="smClient">Смета для клиента</button>
+      ${E.id && !E.objectId ? '<button class="btn2" data-act="smMakeObj">Создать объект в Тетради из этой сметы</button>' : ''}
       ${E.id ? '<button class="btn2" data-act="smDup">Сделать копию (новая смета с теми же позициями)</button><button class="btn3" data-act="smDel" style="color:var(--red)">Удалить смету</button>' : ''}
     </div>`;
   smTotals(); smPlanFact();
@@ -3167,10 +3209,32 @@ function smSave(){
   const name = String(E.name || '').replace(/\s+/g, ' ').trim();
   if(!name){ toast('Впиши название объекта'); return; }
   if(E.lines.some(l => l.custom && !String(l.name).trim())){ toast('У своей позиции нет названия'); return; }
+  // номер новой сметы берём в момент сохранения: если второй телефон успел создать свою, номера не совпадут
+  if(!E.id) E.no = Math.max(0, ...smKind('est').map(e => Number(e.no) || 0)) + 1;
   const rec = JSON.parse(JSON.stringify({ kind: 'est', no: E.no || 1, name, client: E.client || '', addr: E.addr || '', objectId: E.objectId || '', rate: Number(E.rate) || 0,
     lines: E.lines, costs: (E.costs || []).filter(c => c.name || Number(c.sum)), terms: E.terms || '', ts: E.ts || Date.now(), createdBy: E.createdBy || S.me, upd: Date.now(), editedBy: S.me }));
-  guard(() => E.id ? adapter.updateSmeta(E.id, rec) : adapter.addSmeta(rec), 'Смета сохранена', () => { S.sm.edit = E; S.sm.built = false; updateSmeta(); });
+  guard(() => E.id ? adapter.updateSmeta(E.id, rec) : adapter.addSmeta(rec), 'Смета № ' + rec.no + ' сохранена', () => { S.sm.edit = E; S.sm.built = false; updateSmeta(); });
   smBack();
+}
+function smMakeObjOpen(){
+  const E = S.sm.edit; if(!E || !E.id) return;
+  S.sheet = { kind: 'sm' };
+  openSheet(`<div class="col"><div class="rowf"><h2 class="h" style="margin:0;flex:1">Объект из сметы</h2><button class="btn3" data-act="closeSheet">Закрыть</button></div>
+    <div class="hint">Создам объект «${esc(E.name)}» в Тетради со статусом «В работе» и свяжу его со сметой. Для проекта можно сразу внести аванс.</div>
+    <div class="fl"><span class="hint">Аванс, сум (необязательно)</span><input class="in" id="mo-adv" inputmode="decimal" autocomplete="off" placeholder="например 1 000 000 или 1 млн"></div>
+    <button class="btn" data-act="smMakeObjGo">Создать объект</button></div>`);
+}
+function smMakeObjGo(){
+  const E = S.sm.edit; if(!E || !E.id) return;
+  const raw = $('#mo-adv').value.trim(), adv = raw ? numOf(raw) : 0;
+  if(raw && !(adv > 0)){ toast('Аванс: число больше нуля или пусто'); return; }
+  const obj = { name: E.name, createdBy: S.me, addr: E.addr || '', area: 0, date: dayKey(Date.now()), note: (E.client ? 'Заказчик: ' + E.client + '. ' : '') + 'Смета № ' + (E.no || ''), type: 'project', partner: S.me, status: 'working', locked: false, photo: '',
+    transactions: adv > 0 ? [{ id: newId(), ts: Date.now(), desc: 'Аванс', amount: adv, type: 'income', cat: '💰 Аванс', createdBy: S.me, locked: false }] : [] };
+  const made = adapter.createObject(obj);
+  E.objectId = made.id; S.sm.built = false;
+  closeSheet();
+  guard(() => Promise.all([made.done, adapter.updateSmeta(E.id, { objectId: made.id })]), 'Объект создан и связан со сметой');
+  updateSmeta();
 }
 function smDup(){
   const E = S.sm.edit; if(!E || !E.id) return;
@@ -3335,7 +3399,7 @@ function updateSmeta(){
 }
 Object.assign(ACT, {
   smView: el => { S.sm.view = el.dataset.v; S.sm.built = false; S.sm.last = { body: '' }; updateSmeta(); },
-  smNewEst, smOpenEst: el => smOpenEst(el.dataset.id), smBack, smSave, smDel, smDup, smClient, smOpenDoc, smDlDoc,
+  smNewEst, smOpenEst: el => smOpenEst(el.dataset.id), smBack, smSave, smDel, smDup, smMakeObj: smMakeObjOpen, smMakeObjGo, smClient, smOpenDoc, smDlDoc,
   smDelLine: el => { S.sm.edit.lines.splice(Number(el.dataset.i), 1); smEditRender(); },
   smAddCost: () => { S.sm.edit.costs.push({ name: '', sum: 0 }); smEditRender(); const i = S.sm.edit.costs.length - 1, x = document.querySelector(`[data-sm="cname"][data-i="${i}"]`); if(x) x.focus(); },
   smDelCost: el => { S.sm.edit.costs.splice(Number(el.dataset.i), 1); smEditRender(); },

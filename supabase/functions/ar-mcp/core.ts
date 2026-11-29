@@ -699,12 +699,17 @@ export async function pushTick(d: Deps) {
   if (!due.length || !d.push) return out;
   const [{ objects, cashbox }, stock] = await Promise.all([loadAll(d), loadStock(d)]);
   const v = await vapidRow(d), vapid = { publicKey: v.public_key, privateKey: v.private_key };
+  const low = stockModel(stock).filter((x) => x.low).map((x) => String(x.name));
+  const lowTxt = low.length ? " Мало на складе: " + low.slice(0, 4).join(", ") + (low.length > 4 ? " и ещё " + (low.length - 4) : "") + "." : "";
   for (const s of due) {
     const l = loc(s), off = (Number(s.tz_min) || 300) * 60_000, today = l.toISOString().slice(0, 10);
     await d.store.update("ar_push", { id: s.id }, { last_sent: today });
     const t0 = Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate()) - off;
-    if (activeBetween(objects, cashbox, stock, t0, t0 + 86_400_000)) { out.skipped++; continue; }
-    const st = await d.push.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, pushBody("АР · Тетрадь", REMIND, "ar-remind"), vapid).catch(() => 0);
+    const idle = !activeBetween(objects, cashbox, stock, t0, t0 + 86_400_000);
+    // Мало на складе: добавляем к напоминанию, а в дни с записями сообщаем раз в неделю, по понедельникам
+    const monday = l.getUTCDay() === 1;
+    if (!idle && !(lowTxt && monday)) { out.skipped++; continue; }
+    const st = await d.push.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, idle ? pushBody("АР · Тетрадь", REMIND + lowTxt, "ar-remind") : pushBody("АР · Тетрадь", lowTxt.trim(), "ar-stock"), vapid).catch(() => 0);
     if (st === 404 || st === 410) { await d.store.delete("ar_push", { id: s.id }); out.gone++; } else if (st >= 200 && st < 300) out.sent++;
   }
   return out;

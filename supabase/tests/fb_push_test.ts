@@ -69,6 +69,15 @@ const call = async (method: string, path: string, body?: any, headers: any = {})
   clock = Date.parse('2026-11-16T13:20:00Z'); FS.cashbox = [{ id: 'c', ts: Date.parse('2026-11-15T07:00:00Z') }]; // вчерашняя запись
   r = await tick(); check('нет записей сегодня: напоминание ушло', r.j.sent === 1 && sent.length === 1 && sent[0].payload.tag === 'ar-remind' && /не внесено/.test(sent[0].payload.body) && sent[0].v.publicKey === 'PUB', JSON.stringify(r.j));
   r = await tick(); check('в тот же день повторно не шлёт', r.j.due === 0 && sent.length === 1);
+  // мало на складе: к напоминанию, а в дни с записями только по понедельникам
+  FS.stock = [{ id: 's1', kind: 'in', material: 'Багет', unit: 'м', qty: 10, ts: Date.parse('2026-11-10T07:00:00Z') }, { id: 's2', kind: 'min', material: 'Багет', min: 20, ts: Date.parse('2026-11-10T08:00:00Z') }];
+  clock = Date.parse('2026-11-23T13:20:00Z'); FS.cashbox = [{ id: 'c', ts: Date.parse('2026-11-23T07:00:00Z') }]; // понедельник, запись есть
+  sent.length = 0; r = await tick(); check('понедельник, записи есть, мало на складе: сообщение про склад', r.j.sent === 1 && sent[0].payload.tag === 'ar-stock' && /Мало на складе: Багет/.test(sent[0].payload.body), JSON.stringify(sent));
+  clock = Date.parse('2026-11-24T13:20:00Z'); FS.cashbox = [{ id: 'c', ts: Date.parse('2026-11-24T07:00:00Z') }]; // вторник, записи есть
+  sent.length = 0; r = await tick(); check('вторник, записи есть: про склад не шлёт', r.j.skipped === 1 && !sent.length, JSON.stringify(r.j));
+  clock = Date.parse('2026-11-25T13:20:00Z'); FS.cashbox = [];
+  sent.length = 0; r = await tick(); check('нет записей: напоминание со складом', r.j.sent === 1 && sent[0].payload.tag === 'ar-remind' && /не внесено.*Мало на складе: Багет/.test(sent[0].payload.body), JSON.stringify(sent));
+  FS.stock = [];
   clock = Date.parse('2026-11-17T13:20:00Z'); sendStatus = 410;
   r = await tick(); check('умершая подписка удаляется', r.j.gone === 1 && tables.ar_push.length === 0, JSON.stringify(r.j));
   // выкл
