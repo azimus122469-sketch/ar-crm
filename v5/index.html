@@ -475,6 +475,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <button data-act="src" data-s="own">Из своих</button>
         </div>
         <div class="fl"><span class="hint">Из какого кошелька</span><div class="seg" id="entry-wal"></div></div>
+        <div class="fl"><span class="hint">Дата записи (можно до 10 дней назад)</span><input class="in" id="entry-date" type="date"></div>
         <div class="prev" id="preview"></div>
         <select class="in" id="entry-obj" aria-label="К объекту"></select>
         <button class="btn" id="entry-go" data-act="entryGo" disabled>Записать</button>
@@ -619,7 +620,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.17</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.18</div>
       </div>
     </section>
   </main>
@@ -991,6 +992,17 @@ function updateHeader(){
   else bn.hidden = true;
 }
 
+// Запись задним числом: до 10 дней назад. Сегодняшняя дата даёт текущее время, прошлая день в 12:00.
+const BACK_DAYS = 10;
+const minBackDate = () => dayKey(Date.now() - BACK_DAYS * 86400000);
+function pickTs(v){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return Date.now();
+  const t = dayKey(Date.now());
+  if(v >= t) return Date.now();
+  if(v < minBackDate()) return NaN;
+  return new Date(v + 'T12:00:00').getTime();
+}
+const BACK_MSG = 'Дата: не раньше чем 10 дней назад';
 // ───────────── кошельки и обмен ─────────────
 // Каждая запись кассы и объекта может иметь поле wallet: cash_uzs, card_uzs, cash_usd, card_usd. Нет поля: «наличка сум».
 // Обмен хранится в коллекции smeta (kind: exch): сколько отдали из одного кошелька и сколько получили в другой.
@@ -1249,6 +1261,7 @@ function entryState(){
 }
 function updateEntry(){
   const { p, kind, partner, src, wallet } = entryState();
+  const edt = $('#entry-date'); edt.min = minBackDate(); edt.max = dayKey(Date.now()); if(!edt.value) edt.value = dayKey(Date.now());
   const ew = $('#entry-wal'); const ewh = WALLETS.map(w => `<button data-act="ewal" data-w="${w.id}" class="${wallet === w.id ? 'on' : ''}">${w.short}</button>`).join('');
   if(ew.dataset.h !== ewh){ ew.innerHTML = ewh; ew.dataset.h = ewh; }
   renderPT($('#entry-pt'), partner, 'ept');
@@ -1270,6 +1283,7 @@ function updateEntry(){
   if(p.usd) bits.push(p.rate ? '$' + fmt2(p.usd) + ' по ' + fmt(p.rate) : '<span class="warn">курс?</span>');
   bits.push(p.desc ? esc(p.desc) : '<span class="warn">за что?</span>');
   bits.push(KIND_LABEL[kind] + (src === 'own' ? ' из своих' : ''));
+  if(edt.value && edt.value < dayKey(Date.now())) bits.push('<b>за ' + edt.value.split('-').reverse().slice(0, 2).join('.') + '</b>');
   if(kind === 'overhead' && !S.entry.objectId && p.cat && !/Прочее/.test(p.cat)) bits.push('<span class="hint">' + esc(stripEmoji(p.cat)) + '</span>');
   let warns = p.warn.filter(w => !(p.dollars && /курс/.test(w))).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   if(p.amount && (kind === 'overhead' || kind === 'draw') && src === 'cash'){
@@ -1657,7 +1671,9 @@ const usdFields = p => (p && p.usd ? { usd: p.usd, rate: p.rate } : {});
 function entryGo(){
   const { p, kind, partner, src, wallet } = entryState();
   if(!p || !p.amount || !p.desc) return;
-  const oid = S.entry.objectId, now = Date.now();
+  const when = pickTs($('#entry-date').value);
+  if(isNaN(when)){ toast(BACK_MSG); return; }
+  const oid = S.entry.objectId, now = when;
   const uf = usdFields(p);
   let job;
   if(kind === 'overhead' && src === 'own'){
@@ -1681,7 +1697,7 @@ function entryGo(){
     job = () => adapter.addCash(rec);
   }
   const keepText = $('#entry-text').value;
-  $('#entry-text').value = ''; S.entry.kind = null; S.entry.src = 'cash'; S.entry.wallet = null;
+  $('#entry-text').value = ''; $('#entry-date').value = ''; S.entry.kind = null; S.entry.src = 'cash'; S.entry.wallet = null;
   // не записалось: возвращаем текст в поле, чтобы не набирать заново
   guard(job, null, () => { const f = $('#entry-text'); if(!f.value){ f.value = keepText; updateEntry(); } });
   toast('Записано', { label: 'Отменить', fn: () => undoEntry(now) });
@@ -1727,6 +1743,7 @@ function openEdit(key){
       <input class="in" id="ed-amt" inputmode="decimal" value="${esc(usd ? it.rec.usd : it.amount)}" autocomplete="off" aria-label="${usd ? 'Сумма, $' : 'Сумма, сум'}">
       <div class="hint">${usd ? 'Сумма в долларах' : 'Сумма в сумах (можно «425 тыс»)'}</div>
       ${usd ? `<div class="ratebox"><span class="hint">Курс, сум за $1</span><input class="in" id="ed-rate" inputmode="numeric" value="${esc(fmt(it.rec.rate))}" autocomplete="off"></div>` : ''}
+      <div class="fl"><span class="hint">Дата (можно до 10 дней назад)</span><input class="in" id="ed-date" type="date" value="${dayKey(it.ts)}" min="${dayKey(it.ts) < minBackDate() ? dayKey(it.ts) : minBackDate()}" max="${dayKey(Date.now())}"></div>
       <div class="fl"><span class="hint">Кошелёк</span><select class="in" id="ed-wal">${WALLETS.map(w => `<option value="${w.id}"${w.id === walletOf(it.rec) ? ' selected' : ''}>${w.name}</option>`).join('')}</select></div>
       ${it.src === 'tx' && !it.rec.pairId ? `<div class="fl"><span class="hint">Объект</span><select class="in" id="ed-obj">${realObjects().filter(o => !o.locked && (o.status !== 'cancelled' || o.id === it.oid)).map(o => `<option value="${esc(o.id)}"${o.id === it.oid ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>` : ''}
       ${it.rec.pairId ? '<div class="hint">Запись «из своих»: вложение и расход изменятся вместе.</div>' : ''}
@@ -1747,17 +1764,21 @@ function saveEdit(){
     amount = Math.round(usd * rate); S.rate = rate; LS.set('ar_rate', String(rate));
   } else amount = Math.round(amt);
   const partner = S.edit.partner, edit = { editedBy: S.me, editedTs: Date.now() };
+  // дата: меняем, только если выбрана другая; не раньше чем 10 дней назад
+  const dv = $('#ed-date') ? $('#ed-date').value : '';
+  let shift = null;
+  if(dv && dv !== dayKey(it.ts)){ const nb = pickTs(dv); if(isNaN(nb)){ toast(BACK_MSG); return; } shift = nb - it.ts; }
   const newOid = $('#ed-obj') ? $('#ed-obj').value : '';
   if(it.src === 'tx' && newOid && newOid !== it.oid && !it.rec.pairId){
     // другой объект: сначала добавляем запись туда, потом убираем из старого
-    const moved = { ...it.rec, desc, amount, wallet: $('#ed-wal').value, ...(usdRec ? { usd, rate } : {}), ...edit, createdBy: partner };
+    const moved = { ...it.rec, desc, amount, wallet: $('#ed-wal').value, ...(shift !== null ? { ts: it.ts + shift } : {}), ...(usdRec ? { usd, rate } : {}), ...edit, createdBy: partner };
     closeSheet(); S.openRow = null;
     guard(async () => { await adapter.addTx(newOid, moved); await adapter.removeTx(it.oid, it.rec); }, 'Перенесено на другой объект');
     return;
   }
   const group = it.rec.pairId ? pairItems(it.rec.pairId) : [it];
   const jobs = group.map(g => {
-    const base = { desc: g.src === 'cash' && g.rec.pairId && g.rec.type === 'contribution' ? 'Вложил для: ' + desc : desc, amount, wallet: $('#ed-wal').value, ...(usdRec ? { usd, rate } : {}), ...edit };
+    const base = { desc: g.src === 'cash' && g.rec.pairId && g.rec.type === 'contribution' ? 'Вложил для: ' + desc : desc, amount, wallet: $('#ed-wal').value, ...(shift !== null ? { ts: g.ts + shift } : {}), ...(usdRec ? { usd, rate } : {}), ...edit };
     return g.src === 'cash' ? adapter.updateCash(g.id, { ...base, partner }) : adapter.editTx(g.oid, g.id, { ...base, createdBy: partner });
   });
   closeSheet(); S.openRow = null;
@@ -1813,6 +1834,7 @@ function renderObjSheet(){
     $('#sh-add').innerHTML = `<div class="card col">
       <div class="seg" id="sh-type"><button data-act="txType" data-t="income">Приход</button><button data-act="txType" data-t="expense">Расход</button><button data-act="txType" data-t="info">Заметка</button></div>
       <input class="in" id="sh-text" placeholder="205 тыс монтаж  ·  или  50$ клей" autocomplete="off">
+      <input class="in" id="sh-date" type="date" aria-label="Дата записи (можно до 10 дней назад)">
       <select class="in" id="sh-wal" aria-label="Кошелёк">${WALLETS.map(w => `<option value="${w.id}"${w.id === (LS.get('ar_wallet') || 'cash_uzs') ? ' selected' : ''}>${w.name}</option>`).join('')}</select>
       <div class="ratebox" id="sh-rate-row" hidden><span class="hint">Курс, сум за $1</span><input class="in" id="sh-rate" inputmode="numeric" autocomplete="off" placeholder="например 12 000"></div>
       <div class="prev" id="sh-prev"></div>
@@ -1832,6 +1854,7 @@ function renderObjSheet(){
 function updateSheetEntry(){
   if(!S.sheet || S.sheet.kind !== 'obj' || !$('#sh-text')) return;
   $$('#sh-type button').forEach(b => b.classList.toggle('on', b.dataset.t === S.sheetTx.type));
+  const sd = $('#sh-date'); sd.min = minBackDate(); sd.max = dayKey(Date.now()); if(!sd.value) sd.value = dayKey(Date.now());
   const raw = $('#sh-text').value, type = S.sheetTx.type;
   const prev = $('#sh-prev'), go = $('#sh-go');
   const p = parseLine(raw, S.rate);
@@ -1848,14 +1871,16 @@ function updateSheetLive(){ if(S.sheet && S.sheet.kind === 'obj') renderObjSheet
 function addSheetTx(){
   const o = S.objects.find(x => x.id === S.sheet.id); if(!o || o.locked) return;
   const raw = $('#sh-text').value, type = S.sheetTx.type;
+  const when = pickTs($('#sh-date').value);
+  if(isNaN(when)){ toast(BACK_MSG); return; }
   let tx;
-  if(type === 'info'){ if(!raw.trim()) return; tx = { id: newId(), ts: Date.now(), desc: raw.trim(), amount: 0, type: 'info', cat: '📝 Прочее', createdBy: S.me, locked: false }; }
+  if(type === 'info'){ if(!raw.trim()) return; tx = { id: newId(), ts: when, desc: raw.trim(), amount: 0, type: 'info', cat: '📝 Прочее', createdBy: S.me, locked: false }; }
   else {
     const p = parseLine(raw, S.rate); if(!p || !p.amount || !p.desc) return;
-    tx = { id: newId(), ts: Date.now(), desc: p.desc, amount: p.amount, type, cat: guessTxCat(type, p.desc), createdBy: S.me, locked: false, wallet: ($('#sh-wal') || {}).value || 'cash_uzs', ...usdFields(p) };
+    tx = { id: newId(), ts: when, desc: p.desc, amount: p.amount, type, cat: guessTxCat(type, p.desc), createdBy: S.me, locked: false, wallet: ($('#sh-wal') || {}).value || 'cash_uzs', ...usdFields(p) };
   }
   const keepTx = $('#sh-text').value;
-  $('#sh-text').value = ''; updateSheetEntry();
+  $('#sh-text').value = ''; $('#sh-date').value = ''; updateSheetEntry();
   guard(() => adapter.addTx(o.id, tx), 'Записано', () => { const f = $('#sh-text'); if(f && !f.value){ f.value = keepTx; updateSheetEntry(); } });
 }
 function delSheetTx(id){
@@ -2524,6 +2549,7 @@ document.addEventListener('click', e => {
 $('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet') dismissSheet(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('#sheet').hidden) dismissSheet(); });
 $('#entry-text').addEventListener('input', () => { S.entry.kind = null; updateEntry(); });
+$('#entry-date').addEventListener('input', () => updateEntry());
 $('#feed-q').addEventListener('input', e => { S.q = e.target.value; S.feedN = 60; updateFeed(); });
 $('#entry-text').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); entryGo(); } });
 $('#ai-text').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); aiSend(); } });
