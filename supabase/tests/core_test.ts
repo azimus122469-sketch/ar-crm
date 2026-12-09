@@ -1,4 +1,4 @@
-import { createHandler, TOOLS, fsDoc } from '../functions/ar-mcp/core.ts';
+import { createHandler, TOOLS, fsDoc, walletBalances } from '../functions/ar-mcp/core.ts';
 let fails = 0; const check = (n: string, c: any, x: any = '') => { if(!c){ fails++; console.log('FAIL', n, x); } else console.log('ok  ', n); };
 
 // ── фейковая база ──
@@ -218,5 +218,16 @@ check('декодер Firestore', d.id === 'abc' && d.n === 5 && d.t[0].amount =
   r = await call('POST', '/archive/now', {}, A);
   check('новый месяц: отдельная копия, старая цела', r.j.status === 'saved' && r.j.month === '2026-12' && tables.ar_archive.length === 2 && tables.ar_archive_data.length === 2, JSON.stringify(r.j));
   r = await call('GET', '/archive', undefined, A); check('месяцы идут от нового к старому', r.j.months[0].month === '2026-12' && r.j.months[1].month === mon, JSON.stringify(r.j.months.map((m: any) => m.month)));
+  // ── кошельки ──
+  {
+    const data = { objects: [{ id: 'w1', transactions: [{ type: 'income', amount: 1200000, ts: 1, wallet: 'card_uzs' }, { type: 'expense', amount: 600000, usd: 50, rate: 12000, ts: 2, wallet: 'cash_usd' }, { type: 'info', ts: 3 }] }],
+      cashbox: [{ type: 'overhead', amount: 100000, ts: 4 }, { type: 'contribution', amount: 1200000, usd: 100, rate: 12000, ts: 5, wallet: 'cash_usd' }, { type: 'draw', amount: 50000, ts: 6, wallet: 'card_uzs' }] };
+    const sm = [{ kind: 'wstart', starts: { cash_uzs: 500000, cash_usd: 10 } }, { kind: 'exch', from: 'cash_uzs', to: 'cash_usd', give: 126000, get: 10 }, { kind: 'est', no: 1 }];
+    const w = walletBalances(data as any, sm as any);
+    check('кошельки: нал сум = старт − расход − обмен', w.cash_uzs === 500000 - 100000 - 126000, JSON.stringify(w));
+    check('кошельки: карта сум = приход − забрал', w.card_uzs === 1200000 - 50000, JSON.stringify(w));
+    check('кошельки: нал $ в долларах', w.cash_usd === 10 - 50 + 100 + 10, JSON.stringify(w));
+    check('кошельки: без поля wallet считается наличкой сум, карта $ пуста', w.card_usd === 0, JSON.stringify(w));
+  }
   console.log(fails ? 'CORE FAILED ' + fails : 'ALL CORE TESTS PASSED'); process.exit(fails ? 1 : 0);
 })();

@@ -324,7 +324,12 @@ table.t .neg{color:var(--red)}
   html:not(.mob) .tabbar .bdg{top:50%;left:auto;right:14px;transform:translateY(-50%);background:var(--red)}
   html:not(.mob) main{padding:0 32px}
   html:not(.mob) .tab{padding:22px 0}
-  html:not(.mob) #tab-book,html:not(.mob) #tab-obj,html:not(.mob) #tab-ai,html:not(.mob) #tab-more{max-width:780px;margin:0 auto}
+  html:not(.mob) #tab-obj,html:not(.mob) #tab-ai,html:not(.mob) #tab-more{max-width:780px;margin:0 auto}
+  html:not(.mob) #tab-book{max-width:1200px;margin:0 auto}
+  html:not(.mob) .bookgrid{grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"entry side" "feed side";align-items:start;gap:16px 24px}
+  html:not(.mob) .b-side{flex-direction:column;align-items:stretch;overflow:visible;margin:0;padding:0;position:sticky;top:96px;scroll-snap-type:none}
+  html:not(.mob) .b-side>.card{flex:none;width:auto}
+  html:not(.mob) .tabbar button.on svg{background:none;padding:0}
   html:not(.mob) #tab-stock{max-width:1240px;margin:0 auto}
   html:not(.mob) #tab-sum.on{max-width:1240px;margin:0 auto}
   html:not(.mob) .sumcols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -393,17 +398,15 @@ html.glass .sg.h,html.glass .sg.tot{background:color-mix(in srgb,var(--card-2) 5
 .sm-tag{font-size:12px;color:var(--faint);letter-spacing:.04em;text-transform:uppercase}
 .sm-frame{width:100%;height:56vh;border:0;border-radius:16px;background:#fff}
 textarea.in{resize:vertical;font-family:inherit}
-#hero{margin-bottom:12px}
 .hero-h{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--soft)}
 .spark{display:block;width:100%;height:46px;margin:6px 0 2px;color:var(--ink)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .pair div{background:var(--paper);border-radius:14px;padding:10px 12px;font-size:12px;color:var(--soft)}
 .pair b{display:block;font-size:16px;font-weight:700;color:var(--ink);margin-top:1px;font-variant-numeric:tabular-nums}
 .pair b.neg{color:var(--red)}
-.nudge{margin:0 0 12px;padding:11px 14px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh);font-size:13.5px;color:var(--soft);display:flex;gap:10px;align-items:center}
+.nudge{margin:0;padding:11px 14px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh);font-size:13.5px;color:var(--soft);display:flex;gap:10px;align-items:center}
 .nudge::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--red)}
 .toast .tb{background:transparent;border:0;color:inherit;font-weight:700;text-decoration:underline;margin-left:10px;padding:0 4px}
-#wallets{margin-bottom:12px}
 .wg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .wt{border:0;background:var(--paper);border-radius:14px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--soft)}
 .wt b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -412,6 +415,37 @@ textarea.in{resize:vertical;font-family:inherit}
 .wl{font-size:13px;color:var(--soft);margin-top:6px}
 .wl b{color:var(--ink);font-weight:600}
 #entry-wal button,#st-cur2 button{font-size:12.5px}
+/* Тетрадь: запись сверху, сводка, лента */
+.bookgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"entry" "side" "feed"}
+.b-entry{grid-area:entry;display:flex;flex-direction:column;gap:12px;min-width:0}
+.b-entry .banner{margin:0}
+.b-side{grid-area:side;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:2px 16px 8px;min-width:0;align-items:flex-start}
+.b-side::-webkit-scrollbar{display:none}
+.b-side>.card{flex:0 0 86%;scroll-snap-align:center;margin:0;min-width:0}
+.b-feed{grid-area:feed;min-width:0;display:flex;flex-direction:column;gap:2px}
+/* «Откуда и когда» под строкой записи */
+.more{background:var(--paper);border-radius:14px;padding:0 12px}
+.more summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;cursor:pointer;font-size:13.5px;color:var(--soft)}
+.more summary::-webkit-details-marker{display:none}
+.more summary b{color:var(--ink);font-weight:600;text-align:right}
+.more summary b::after{content:"";display:inline-block;width:7px;height:7px;margin:0 2px 3px 10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform .15s}
+.more[open] summary b::after{transform:rotate(-135deg);margin-bottom:-1px}
+.more-in{padding:0 0 12px}
+/* заглушка, пока грузится база */
+@keyframes arSk{from{background-position:200% 0}to{background-position:-200% 0}}
+.sk{height:62px;border-radius:var(--r2);margin-top:10px;background:linear-gradient(90deg,var(--chip) 0%,var(--paper2) 40%,var(--chip) 80%);background-size:200% 100%;animation:arSk 1.3s linear infinite}
+.sk.h{height:18px;width:40%;margin-top:22px}
+/* шапка: матовое стекло; нижняя панель: активная вкладка подсвечена «пилюлей» */
+.top{background:color-mix(in srgb,var(--paper) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
+.tabbar button svg{transition:background-color .2s,padding .2s}
+.tabbar button.on svg{background:var(--chip);border-radius:14px;padding:3px 14px;box-sizing:content-box}
+.wl.warn{color:var(--red)}
+html.dark .seg button.on{background:#343C47;box-shadow:none}
+html.dark .tabbar button.on svg{background:#2A313A}
+.ob .res{font-weight:700}
+.ob .res.neg{color:var(--red)}
+.btn:not(:disabled):hover{filter:brightness(1.12)}
+.btn2:not(:disabled):hover{background:var(--edge)}
 /* живость: короткие плавные переходы, без цвета и без шума */
 @keyframes arUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @keyframes arFade{from{opacity:0}to{opacity:1}}
@@ -455,9 +489,9 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
 
   <main>
     <section class="tab on" id="tab-book">
+     <div class="bookgrid">
+      <div class="b-entry">
       <div class="banner" id="rem-banner" hidden></div>
-      <div class="card" id="hero" hidden></div>
-      <div class="card" id="wallets" hidden></div>
       <div class="nudge" id="nudge" hidden></div>
       <div class="card col" id="entry">
         <div class="rowf">
@@ -470,21 +504,35 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
         </div>
         <input class="in" id="entry-text" placeholder="425 тыс материалы  ·  или  50$ клей" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
         <div class="ratebox" id="rate-row" hidden><span class="hint">Курс, сум за $1</span><input class="in" id="entry-rate" inputmode="numeric" autocomplete="off" placeholder="например 12 000"></div>
-        <div class="seg" id="entry-src">
-          <button data-act="src" data-s="cash">Из кассы</button>
-          <button data-act="src" data-s="own">Из своих</button>
-        </div>
-        <div class="fl"><span class="hint">Из какого кошелька</span><div class="seg" id="entry-wal"></div></div>
-        <div class="fl"><span class="hint">Дата записи (можно до 10 дней назад)</span><input class="in" id="entry-date" type="date"></div>
         <div class="prev" id="preview"></div>
         <select class="in" id="entry-obj" aria-label="К объекту"></select>
+        <details class="more" id="entry-more">
+          <summary><span>Откуда и когда</span><b id="entry-sum"></b></summary>
+          <div class="col more-in">
+            <div class="seg" id="entry-src">
+              <button data-act="src" data-s="cash">Из кассы</button>
+              <button data-act="src" data-s="own">Из своих</button>
+            </div>
+            <div class="fl"><span class="hint">Из какого кошелька</span><div class="seg" id="entry-wal"></div></div>
+            <div class="fl"><span class="hint">Дата записи (можно до 10 дней назад)</span><input class="in" id="entry-date" type="date"></div>
+          </div>
+        </details>
         <button class="btn" id="entry-go" data-act="entryGo" disabled>Записать</button>
       </div>
-      <input class="in" id="feed-q" placeholder="Поиск по записям" autocomplete="off" aria-label="Поиск по записям" style="margin-top:16px">
-      <div id="feed"></div>
+      </div>
+      <aside class="b-side" aria-label="Сводка">
+        <div class="card" id="hero" hidden></div>
+        <div class="card" id="wallets" hidden></div>
+      </aside>
+      <div class="b-feed">
+        <input class="in" id="feed-q" placeholder="Поиск по записям" autocomplete="off" aria-label="Поиск по записям">
+        <div id="feed"></div>
+      </div>
+     </div>
     </section>
 
     <section class="tab" id="tab-obj">
+      <h2 class="h">Объекты</h2>
       <div class="rowf" style="margin-bottom:12px">
         <div class="seg" id="obj-filter">
           <button data-act="filter" data-f="all" class="on">Все</button>
@@ -620,7 +668,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.18</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.19</div>
       </div>
     </section>
   </main>
@@ -974,11 +1022,22 @@ function setTab(t){
   if(t === 'ai') aiPull();
   if(t === 'more') cabPull();
 }
+// Плавно «докручивает» остаток в шапке до нового значения
+let balShown = null, balRaf = 0;
+function setBal(v){
+  const b = $('#bal'), to = Math.round(v), from = balShown === null ? to : balShown;
+  cancelAnimationFrame(balRaf);
+  const still = from === to || document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(still){ balShown = to; b.innerHTML = fmt(to) + ' <small>сум</small>'; return; }
+  const t0 = performance.now(), D = 500;
+  const step = t => { const k = Math.min(1, (t - t0) / D), cur = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); balShown = cur; b.innerHTML = fmt(cur) + ' <small>сум</small>'; if(k < 1) balRaf = requestAnimationFrame(step); };
+  balRaf = requestAnimationFrame(step);
+}
 function updateHeader(){
   const m = calc();
   const b = $('#bal');
   const noData = S.conn === 'err' && !S.objects.length && !S.cashbox.length;
-  b.innerHTML = noData ? '—' : fmt(m.left) + ' <small>сум</small>';
+  if(noData){ b.innerHTML = '—'; balShown = null; } else setBal(m.left);
   b.classList.toggle('neg', !noData && m.left < 0);
   $('#meBtn').textContent = LET[S.me];
   $('#meBtn').title = NAMES[S.me];
@@ -1060,14 +1119,14 @@ function updateWallets(){
   const usdBal = b.cash_usd + b.card_usd, total = b.cash_uzs + b.card_uzs + usdBal * rate;
   const sp = spendSplit(ymOf(Date.now())), ex = exchList(), avg = avgUsdCost();
   const fxAll = ex.reduce((a, x) => { const d = exchFx(x); return d === null ? a : a + d; }, 0), fxN = ex.filter(x => exchFx(x) !== null).length;
-  const html = `<div class="hero-h"><span>Где лежат деньги</span><span>${S.wf ? '' : 'нажми на кошелёк: покажу его записи'}</span></div>
+  const html = `<div class="hero-h"><span>Где лежат деньги</span><span>${S.wf ? '' : 'нажми, чтобы отфильтровать'}</span></div>
     <div class="wg">${WALLETS.map(w => `<button class="wt ${S.wf === w.id ? 'on' : ''}" data-act="wfilter" data-w="${w.id}"><span>${w.name}</span><b class="${b[w.id] < -0.005 ? 'neg' : ''}">${w.cur === 'USD' ? '$' + fmt2(b[w.id]) : fmt(b[w.id])}</b></button>`).join('')}</div>
     <div class="wl">Всего ≈ <b>${usdBal && !rate ? 'нужен курс доллара' : fmt(total) + ' сум'}</b>${usdBal && rate ? ' (доллар по ' + fmt(rate) + ')' : ''}</div>
     <div class="wl">За этот месяц потрачено: наличкой <b>${fmt(sp.cash)}</b> · с карты <b>${fmt(sp.card)}</b></div>
     ${ex.length ? `<div class="wl">${avg ? 'Средний курс покупки $: <b>' + fmt(avg) + '</b>' : ''}${fxN ? (avg ? ' · ' : '') + 'курсовая разница: <b>' + fxTxt(fxAll) + ' сум</b>' : ''}</div>` : ''}
-    ${hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
+    ${S.smetaErr ? '<div class="wl warn">Обмен и сверка сейчас не сохранятся: база закрыла раздел «smeta». Его нужно открыть в правилах Firebase.</div>' : hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
     ${S.wf ? `<div class="wl">Показаны записи: <b>${walletById(S.wf).name}</b> <button class="btn3" data-act="wfilter" data-w="${S.wf}" style="padding:0 0 0 6px">Сбросить</button></div>` : ''}
-    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen">Обмен</button><button class="btn2" data-act="rcOpen">Сверка</button></div>`;
+    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen"${S.smetaErr ? ' disabled' : ''}>Обмен</button><button class="btn2" data-act="rcOpen"${S.smetaErr ? ' disabled' : ''}>Сверка</button></div>`;
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
 // — сверка: впиши реальные остатки, приложение подберёт стартовые —
@@ -1201,6 +1260,7 @@ function updateFeed(){
   if(S.wf) items = items.filter(it => it.exch ? (walletById(it.rec.from).id === S.wf || walletById(it.rec.to).id === S.wf) : walletOf(it.rec) === S.wf);
   const q = (S.q || '').trim().toLowerCase();
   if(q) items = items.filter(it => (String(it.desc) + ' ' + it.tag + ' ' + NAMES[it.partner]).toLowerCase().includes(q));
+  if(!items.length && S.conn === 'sync' && !S.cashbox.length && !S.objects.length){ el.innerHTML = '<div class="sk h"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>'; return; }
   if(!items.length){ el.innerHTML = q ? '<div class="empty">Ничего не найдено</div>' : '<div class="empty">Пока пусто. Первая запись — в строке выше.</div>'; return; }
   const shown = items.slice(0, S.feedN || 60);
   const dayNet = {}; items.forEach(it => { const k = dayKey(it.ts); dayNet[k] = (dayNet[k] || 0) + (it.plus ? 1 : -1) * it.amount; });
@@ -1261,7 +1321,10 @@ function entryState(){
 }
 function updateEntry(){
   const { p, kind, partner, src, wallet } = entryState();
-  const edt = $('#entry-date'); edt.min = minBackDate(); edt.max = dayKey(Date.now()); if(!edt.value) edt.value = dayKey(Date.now());
+  // дата: пока её не трогали, всегда сегодня (даже если приложение не закрывали с вечера)
+  const edt = $('#entry-date'); edt.min = minBackDate(); edt.max = dayKey(Date.now()); if(!edt.value || !S.entryDateSet) edt.value = dayKey(Date.now());
+  const back = edt.value < dayKey(Date.now());
+  $('#entry-sum').textContent = [kind === 'overhead' && src === 'own' ? 'из своих' : '', walletById(wallet).short, back ? 'за ' + edt.value.split('-').reverse().slice(0, 2).join('.') : 'сегодня'].filter(Boolean).join(' · ');
   const ew = $('#entry-wal'); const ewh = WALLETS.map(w => `<button data-act="ewal" data-w="${w.id}" class="${wallet === w.id ? 'on' : ''}">${w.short}</button>`).join('');
   if(ew.dataset.h !== ewh){ ew.innerHTML = ewh; ew.dataset.h = ewh; }
   renderPT($('#entry-pt'), partner, 'ept');
@@ -1288,7 +1351,8 @@ function updateEntry(){
   let warns = p.warn.filter(w => !(p.dollars && /курс/.test(w))).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   if(p.amount && (kind === 'overhead' || kind === 'draw') && src === 'cash'){
     const w = walletById(wallet), need = wAmount({ amount: p.amount, usd: p.usd, rate: p.rate }, w), have = walletBalances()[w.id];
-    if(need > have + 1e-6) warns += `<div class="warnbox">В кошельке «${w.name}» ${fmtV(Math.max(have, 0), w)}, не хватает ${fmtV(need - Math.max(have, 0), w)}. Выбери другой кошелёк или сделай обмен.</div>`;
+    if(w.cur === 'USD' && !p.usd && !(Number(S.rate) > 0)) warns += `<div class="warnbox">Для долларового кошелька нужен курс: впиши сумму в долларах («50$ клей») или задай курс в «Ещё → Курс доллара».</div>`;
+    else if(need > have + 1e-6) warns += `<div class="warnbox">В кошельке «${w.name}» ${fmtV(Math.max(have, 0), w)}, не хватает ${fmtV(need - Math.max(have, 0), w)}.<br><button data-act="moreOpen">Выбрать другой кошелёк</button></div>`;
   }
   if(kind === 'overhead' && p.kind === 'contribution') warns += `<div class="warnbox">Похоже, ты кладёшь деньги в кассу. Это «Вложил», а не расход.<br><button data-act="kind" data-k="contribution">Записать как «Вложил»</button></div>`;
   if(p.amount){
@@ -1315,7 +1379,7 @@ function updateObjects(){
     return `<button class="obj" data-act="openObj" data-id="${esc(o.id)}">
       <div class="ot"><span>${esc(o.name)}</span><span class="st">${STATUS[o.status] || esc(o.status)}</span></div>
       <div class="om">${o.type === 'project' ? 'Проект' : 'Замер'}${o.addr ? ' · ' + esc(o.addr) : ''} · ${LET[partnerOf(o.partner)]}</div>
-      <div class="ob">Приход ${fmt(sumT(txs, 'income'))} · Расход ${fmt(sumT(txs, 'expense'))}</div></button>`;
+      <div class="ob">Приход ${fmt(sumT(txs, 'income'))} · Расход ${fmt(sumT(txs, 'expense'))} · <span class="res ${sumT(txs, 'income') - sumT(txs, 'expense') < 0 ? 'neg' : ''}">итог ${fmt(sumT(txs, 'income') - sumT(txs, 'expense'))}</span></div></button>`;
   }).join('');
 }
 
@@ -1697,7 +1761,8 @@ function entryGo(){
     job = () => adapter.addCash(rec);
   }
   const keepText = $('#entry-text').value;
-  $('#entry-text').value = ''; $('#entry-date').value = ''; S.entry.kind = null; S.entry.src = 'cash'; S.entry.wallet = null;
+  try { if(navigator.vibrate) navigator.vibrate(12); } catch(e){}
+  $('#entry-text').value = ''; $('#entry-date').value = ''; S.entryDateSet = false; $('#entry-more').open = false; S.entry.kind = null; S.entry.src = 'cash'; S.entry.wallet = null;
   // не записалось: возвращаем текст в поле, чтобы не набирать заново
   guard(job, null, () => { const f = $('#entry-text'); if(!f.value){ f.value = keepText; updateEntry(); } });
   toast('Записано', { label: 'Отменить', fn: () => undoEntry(now) });
@@ -1854,7 +1919,7 @@ function renderObjSheet(){
 function updateSheetEntry(){
   if(!S.sheet || S.sheet.kind !== 'obj' || !$('#sh-text')) return;
   $$('#sh-type button').forEach(b => b.classList.toggle('on', b.dataset.t === S.sheetTx.type));
-  const sd = $('#sh-date'); sd.min = minBackDate(); sd.max = dayKey(Date.now()); if(!sd.value) sd.value = dayKey(Date.now());
+  const sd = $('#sh-date'); sd.min = minBackDate(); sd.max = dayKey(Date.now()); if(!sd.value || !sd.dataset.t) sd.value = dayKey(Date.now());
   const raw = $('#sh-text').value, type = S.sheetTx.type;
   const prev = $('#sh-prev'), go = $('#sh-go');
   const p = parseLine(raw, S.rate);
@@ -1880,7 +1945,7 @@ function addSheetTx(){
     tx = { id: newId(), ts: when, desc: p.desc, amount: p.amount, type, cat: guessTxCat(type, p.desc), createdBy: S.me, locked: false, wallet: ($('#sh-wal') || {}).value || 'cash_uzs', ...usdFields(p) };
   }
   const keepTx = $('#sh-text').value;
-  $('#sh-text').value = ''; $('#sh-date').value = ''; updateSheetEntry();
+  $('#sh-text').value = ''; $('#sh-date').value = ''; $('#sh-date').dataset.t = ''; updateSheetEntry();
   guard(() => adapter.addTx(o.id, tx), 'Записано', () => { const f = $('#sh-text'); if(f && !f.value){ f.value = keepTx; updateSheetEntry(); } });
 }
 function delSheetTx(id){
@@ -2065,7 +2130,7 @@ function updateStock(){
     const oh = ['<option value="">Без объекта</option>'].concat(realObjects().filter(o => o.status !== 'cancelled').map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`)).join('');
     if(so.dataset.h !== oh){ so.innerHTML = oh; so.dataset.h = oh; so.value = realObjects().some(o => o.id === cur) ? cur : ''; }
     renderPT($('#st-pt'), st.partner || S.me, 'stp');
-    if(!$('#st-date').value) $('#st-date').value = todayStr();
+    const stD = $('#st-date'); if(!stD.value || !stD.dataset.t) stD.value = todayStr();
     const R = stockRead();
     $('#st-prev').innerHTML = (!nm.value && !$('#st-qty').value) ? '<span class="hint">Заполни поля. Сумма и остаток посчитаются сами.</span>' : R.html;
     $('#st-go').disabled = !R.ok;
@@ -2371,7 +2436,7 @@ function drSync(){
 }
 let drTimer = 0;
 function drSoon(){ clearTimeout(drTimer); drTimer = setTimeout(() => { drSync(); drRender(); }, 250); }
-function drFill(d){ Object.keys(d.f || {}).forEach(id => { const e = document.getElementById(id); if(e && 'value' in e) e.value = d.f[id]; }); }
+function drFill(d){ Object.keys(d.f || {}).forEach(id => { const e = document.getElementById(id); if(e && 'value' in e){ e.value = d.f[id]; if(e.type === 'date' && e.value && e.value !== dayKey(Date.now())) e.dataset.t = '1'; } }); }
 // открыли окно: запомнить исходное состояние и подставить сохранённое
 function drBegin(){
   const k = drSheetKey(); if(!k) return;
@@ -2500,6 +2565,7 @@ const ACT = {
   stRec: el => openStockRec(el.dataset.id),
   stDel: el => stockDel(el.dataset.id),
   stEdit: el => openStockEdit(el.dataset.id), stEditSave: el => stockEditSave(el.dataset.id),
+  moreOpen: () => { const d = $('#entry-more'); d.open = true; d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   ewal: el => { S.entry.wallet = el.dataset.w; LS.set('ar_wallet', el.dataset.w); updateEntry(); },
   wfilter: el => { S.wf = S.wf === el.dataset.w ? null : el.dataset.w; S.feedN = 60; updateWallets(); updateFeed(); },
   exOpen: () => openExch(''), rcOpen: openRecon, rcSave: saveRecon, exSave: saveExch, exDel: delExch,
@@ -2549,7 +2615,7 @@ document.addEventListener('click', e => {
 $('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet') dismissSheet(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('#sheet').hidden) dismissSheet(); });
 $('#entry-text').addEventListener('input', () => { S.entry.kind = null; updateEntry(); });
-$('#entry-date').addEventListener('input', () => updateEntry());
+$('#entry-date').addEventListener('input', () => { S.entryDateSet = true; updateEntry(); });
 $('#feed-q').addEventListener('input', e => { S.q = e.target.value; S.feedN = 60; updateFeed(); });
 $('#entry-text').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); entryGo(); } });
 $('#ai-text').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); aiSend(); } });
@@ -2571,6 +2637,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
 window.addEventListener('pagehide', () => { clearTimeout(drTimer); drSync(); });
 document.addEventListener('input', e => {
   const id = e.target.id;
+  if(id === 'st-date' || id === 'sh-date') e.target.dataset.t = '1';
   if(id && id.startsWith('ex-')) exUi();
   if(id === 'lk-a'){ ARUI.setTheme({ alpha: 100 - Number(e.target.value) }); updateLook(); }
   if(id === 'lk-b'){ ARUI.setTheme({ blur: Number(e.target.value) }); updateLook(); }
@@ -3614,7 +3681,7 @@ function smDebtSummary(){
 function updateSmeta(){
   const root = $('#tab-smeta'); if(!root) return;
   $$('#sm-view button').forEach(b => b.classList.toggle('on', b.dataset.v === S.sm.view));
-  const er = $('#sm-err'); er.hidden = !S.smetaErr; er.textContent = S.smetaErr ? 'Смета не загрузилась: ' + S.smetaErr + ' Для неё нужна коллекция «smeta» (правила Firestore).' : '';
+  const er = $('#sm-err'); er.hidden = !S.smetaErr; er.textContent = S.smetaErr ? 'Смета не загрузилась: ' + S.smetaErr + ' В правилах Firebase нужно открыть раздел «smeta»: на нём сметы, прайс, долги, обмен и сверка кошельков.' : '';
   if(S.sm.view === 'est' && S.sm.edit){ if(!S.sm.built) smEditRender(); else smPlanFact(); }
   else {
     const html = S.sm.view === 'price' ? smPriceList() : S.sm.view === 'debt' ? smDebtList() : smEstList();

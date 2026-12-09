@@ -127,14 +127,32 @@ function partnerStats(p: string, m: ReturnType<typeof calc>) {
   const share = m.profit / 2, returned = Math.min(dr, c);
   return { name: NAMES[p], share: r2(share), contributed: r2(c), withdrawn: r2(dr), contribution_returned: r2(returned), contribution_left_to_return: r2(c - returned), taken_from_profit_share: r2(dr - returned), owed: r2(share + c - dr) };
 }
+/* ───────── кошельки: наличка/карта, сумы/доллары (как в приложении) ───────── */
+const WALLET_IDS = ["cash_uzs", "card_uzs", "cash_usd", "card_usd"];
+const walletId = (w: any) => (WALLET_IDS.includes(String(w)) ? String(w) : "cash_uzs");
+const walletUsd = (id: string) => id.endsWith("_usd");
+function walletAmount(rec: Row, id: string, rate: number) {
+  if (walletUsd(id)) { const u = num(rec.usd); if (u > 0) return u; const r = num(rec.rate) || rate; return r > 0 ? num(rec.amount) / r : 0; }
+  return num(rec.amount);
+}
+export function walletBalances(data: { objects: Row[]; cashbox: Row[] }, smeta: Row[], rate = 0) {
+  const st = (smeta.find((r) => r.kind === "wstart") || {}).starts || {};
+  const b: Record<string, number> = {};
+  WALLET_IDS.forEach((id) => { b[id] = num(st[id]); });
+  data.cashbox.forEach((c) => { const id = walletId(c.wallet); b[id] += (c.type === "contribution" ? 1 : -1) * walletAmount(c, id, rate); });
+  data.objects.forEach((o) => txOf(o).forEach((t: Row) => { if (t.type === "info") return; const id = walletId(t.wallet); b[id] += (t.type === "income" ? 1 : -1) * walletAmount(t, id, rate); }));
+  smeta.filter((r) => r.kind === "exch").forEach((x) => { b[walletId(x.from)] -= num(x.give); b[walletId(x.to)] += num(x.get); });
+  WALLET_IDS.forEach((id) => { b[id] = walletUsd(id) ? r2(b[id]) : Math.round(b[id]); });
+  return b;
+}
 const cashItem = (c: Row) => ({
   key: "c:" + c.id, date: dayStr(tsNum(c.ts)), time: new Date(tsNum(c.ts) + TZ).toISOString().slice(11, 16), kind: c.type, kind_name: KIND_LABEL[c.type] || c.type,
   partner: partnerOf(c.partner), amount: num(c.amount), usd: c.usd ?? null, rate: c.rate ?? null, desc: c.desc, category: c.cat || "",
-  from_own_pocket: !!c.pairId, pair_id: c.pairId ?? null, entered_by: c.createdBy ?? null, edited_by: c.editedBy ?? null,
+  from_own_pocket: !!c.pairId, pair_id: c.pairId ?? null, entered_by: c.createdBy ?? null, edited_by: c.editedBy ?? null, wallet: walletId(c.wallet),
 });
 const txItem = (o: Row, t: Row) => ({
   key: "o:" + o.id + ":" + t.id, object_id: o.id, object: o.name, date: dayStr(tsNum(t.ts)), kind: t.type === "income" ? "income" : t.type, partner: partnerOf(t.createdBy || o.partner),
-  amount: num(t.amount), usd: t.usd ?? null, rate: t.rate ?? null, desc: t.desc, category: t.cat || "", from_own_pocket: !!t.pairId, pair_id: t.pairId ?? null, entered_by: t.createdBy ?? null, edited_by: t.editedBy ?? null,
+  amount: num(t.amount), usd: t.usd ?? null, rate: t.rate ?? null, desc: t.desc, category: t.cat || "", from_own_pocket: !!t.pairId, pair_id: t.pairId ?? null, entered_by: t.createdBy ?? null, edited_by: t.editedBy ?? null, wallet: walletId(t.wallet),
 });
 
 /* ───────── предложения ───────── */
@@ -157,6 +175,7 @@ const DESCRIBE = `АР · Тетрадь — общая касса и объек
 Вложение возвращается первым: когда партнёр берёт деньги, сначала гасится его вложение, остальное идёт из доли прибыли.
 «Из своих» (from_own_pocket): расход, оплаченный партнёром своими деньгами, записан парой: вложение + расход с общим pair_id. На остаток кассы пара не влияет, а партнёру засчитывается вложение.
 Склад (stock): записи прихода (in: сколько, когда, почём купили; цена за единицу в сумах, у долларовой покупки есть usd за единицу и rate) и списания (out: ушло на объект по средней цене). Остаток = куплено − списано. Покупка по умолчанию записывается ещё и расходом в кассу (pay: cash), «из своих» (own) — парой вложение+расход, none — только склад. Списание на объект кассу не трогает: деньги учтены при покупке.
+Кошельки: у записи кассы и объекта есть wallet: cash_uzs (наличка сум), card_uzs (карта сум), cash_usd (наличка $), card_usd (карта $). Нет поля = наличка сум. Остатки по кошелькам есть в get_overview (wallets). Обмен между кошельками (купили или продали доллары, сняли с карты) хранится отдельно и на приход, расход и прибыль не влияет.
 ПРАВИЛО: любое добавление, исправление и удаление ты только предлагаешь (propose_*). Ничего не меняется, пока владелец не нажмёт «Одобрить» в приложении. Не выдумывай данные: если чего-то не хватает, спроси (send_chat_message). Перед ответом по теме разговора смотри get_chat_history.`;
 
 const t = (name: string, description: string, properties: any = {}, required: string[] = []) => ({ name, description, inputSchema: { type: "object", properties, required } });
@@ -212,6 +231,8 @@ const HANDLERS: Handlers = {
 
   async get_overview(_a, _c, d) {
     const data = await loadAll(d), m = calc(data);
+    let smeta: Row[] = [], smetaOk = true;
+    try { smeta = (await d.loadCollection("smeta")) || []; } catch { smetaOk = false; }
     const pend = await d.store.select("ar_actions", { status: "pending" });
     const by: Record<string, number> = {};
     data.objects.forEach((o) => { by[o.status] = (by[o.status] || 0) + 1; });
@@ -219,6 +240,8 @@ const HANDLERS: Handlers = {
       currency: "UZS", cash_left: r2(m.left), clients_income: r2(m.clients), object_expenses: r2(m.objExp), overhead_expenses: r2(m.overhead),
       contributions: r2(m.contrib), withdrawals: r2(m.draws), profit: r2(m.profit),
       partners: { aziz: partnerStats("aziz", m), redvan: partnerStats("redvan", m) }, objects_by_status: by, objects_count: data.objects.length, pending_proposals: pend.length,
+      wallets: walletBalances(data, smeta),
+      wallets_note: smetaOk ? "Остатки по кошелькам: cash_uzs наличка сум, card_uzs карта сум, cash_usd наличка $, card_usd карта $ (доллары в долларах)." : "Раздел smeta не прочитался (правила базы): остатки кошельков без стартовых сумм и обменов, могут быть неточными.",
     };
   },
 
@@ -676,11 +699,12 @@ export async function archiveTake(d: Deps, force = false) {
   const { objects, cashbox } = await loadAll(d);
   let stock: Row[] = [], stockOk = true, smeta: Row[] = [], smetaOk = true;
   try { stock = (await d.loadCollection("stock")) || []; } catch { stockOk = false; }
-  try { smeta = (await d.loadCollection("smeta")) || []; } catch { smetaOk = false; } // сметы, долги, обмены, остатки кошельков
+  let smetaErr = "";
+  try { smeta = (await d.loadCollection("smeta")) || []; } catch (e) { smetaOk = false; smetaErr = scrub(String((e as Error).message || e)).slice(0, 160); } // сметы, долги, обмены, остатки кошельков
   const prev = cur ? (await d.store.select("ar_archive_data", { month }))[0]?.data : null;
   if (!stockOk) stock = Array.isArray(prev?.stock) ? prev.stock : []; // склад не прочитался: оставляем прежнюю копию склада
   if (!smetaOk) smeta = Array.isArray(prev?.smeta) ? prev.smeta : [];
-  const counts = { objects: objects.length, cashbox: cashbox.length, stock: stock.length, stock_ok: stockOk, smeta: smeta.length, smeta_ok: smetaOk };
+  const counts = { objects: objects.length, cashbox: cashbox.length, stock: stock.length, stock_ok: stockOk, smeta: smeta.length, smeta_ok: smetaOk, ...(smetaErr ? { smeta_err: smetaErr } : {}) };
   if (!objects.length && !cashbox.length && !stock.length && cur && (cur.counts?.objects || cur.counts?.cashbox || cur.counts?.stock)) return { status: "empty_skipped", month };
   const data = { objects, cashbox, stock, smeta };
   if (JSON.stringify(data).length > ARCH_MAX_CHARS) throw new Error("Копия слишком большая для архива.");
