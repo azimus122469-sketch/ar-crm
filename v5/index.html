@@ -473,6 +473,13 @@ html.dark .tabbar button.on svg{background:#2A313A}
 .sheet-box::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--edge);margin:-6px auto 12px}
 .sheet-box.drag{transition:none}
 .sheet-box.back{transition:transform .2s ease}
+/* прайс закупки и расчёт материала */
+.prr{width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--grid)}
+.pcr{display:grid;grid-template-columns:minmax(0,1fr) 76px 84px 34px;gap:8px;align-items:center}
+.pcn{display:flex;flex-direction:column;min-width:0}
+.pcn b{font-weight:600;overflow-wrap:anywhere}
+.pcs{text-align:right;font-weight:600}
+.pcr .in{padding:10px}
 /* живость: короткие плавные переходы, без цвета и без шума */
 @keyframes arUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @keyframes arFade{from{opacity:0}to{opacity:1}}
@@ -611,12 +618,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
     </section>
 
     <section class="tab" id="tab-smeta">
-      <h2 class="h">Смета</h2>
-      <div class="seg" id="sm-view" style="margin-bottom:12px">
-        <button data-act="smView" data-v="est">Сметы</button>
-        <button data-act="smView" data-v="price">Прайс</button>
-        <button data-act="smView" data-v="debt">Долги</button>
-      </div>
+      <h2 class="h">Прайс закупки</h2>
       <div class="hint" id="sm-err" hidden style="color:var(--red);margin-bottom:10px"></div>
       <div id="sm-body"></div>
     </section>
@@ -696,7 +698,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.20</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.21</div>
       </div>
     </section>
   </main>
@@ -705,7 +707,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
     <button data-act="tab" data-t="book" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Тетрадь</button>
     <button data-act="tab" data-t="obj"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg>Объекты</button>
     <button data-act="tab" data-t="stock"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-6h8v6M8 14h8"/></svg>Склад</button>
-    <button data-act="tab" data-t="smeta"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>Смета</button>
+    <button data-act="tab" data-t="smeta"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Прайс</button>
     <button data-act="tab" data-t="sum"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Итоги</button>
     <button data-act="tab" data-t="ai"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></svg>Помощник<span class="bdg" id="ai-badge" hidden></span></button>
     <button data-act="tab" data-t="more"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>Ещё</button>
@@ -988,7 +990,9 @@ function demoAdapter(){
     { id: 'k4', kind: 'out', sid: 'ds4', ts: now - 3 * D, material: 'Багет', unit: 'м', qty: 85, price: 3240, sum: 275400, objectId: 'o1', objectName: 'Квартира, Чиланзар (демо)', partner: 'aziz', createdBy: 'aziz' },
     { id: 'k5', kind: 'out', sid: 'ds5', ts: now - 2 * D, material: 'Вставка чёрная', unit: 'м', qty: 42, price: 7800, sum: 327600, objectId: 'o2', objectName: 'Офис, Юнусабад (демо)', partner: 'redvan', createdBy: 'redvan' },
     { id: 'k6', kind: 'out', sid: 'ds6', ts: now - 1 * D, material: 'Площадка 60–110', unit: 'шт', qty: 85, price: 3500, sum: 297500, partner: 'redvan', createdBy: 'redvan' },
-    { id: 'k7', kind: 'min', ts: now - 6 * D, material: 'Площадка 60–110', min: 20, createdBy: 'redvan' }
+    { id: 'k7', kind: 'min', ts: now - 6 * D, material: 'Площадка 60–110', min: 20, createdBy: 'redvan' },
+    { id: 'k8', kind: 'price', material: 'Багет', group: 'Профиль и багет', unit: 'м', cur: 'uzs', buy: 3300, ts: now - 9 * D, createdBy: 'aziz' },
+    { id: 'k9', kind: 'price', material: 'Вставка чёрная', group: 'Профиль и багет', unit: 'м', cur: 'usd', buy: 0.65, ts: now - 9 * D, createdBy: 'aziz' }
   ];
   // Смета (демо): цифры условные, только чтобы посмотреть, как это выглядит
   let smeta = [
@@ -1438,7 +1442,7 @@ function updateObjects(){
     const txs = txOf(o);
     return `<button class="obj" data-act="openObj" data-id="${esc(o.id)}">
       <div class="ot"><span>${esc(o.name)}</span><span class="st">${STATUS[o.status] || esc(o.status)}</span></div>
-      <div class="om">${o.type === 'project' ? 'Проект' : 'Замер'}${o.addr ? ' · ' + esc(o.addr) : ''} · ${LET[partnerOf(o.partner)]}</div>
+      <div class="om">${o.type === 'project' ? 'Проект' : 'Замер'}${o.client ? ' · ' + esc(o.client) : ''}${o.addr ? ' · ' + esc(o.addr) : ''} · ${LET[partnerOf(o.partner)]}</div>
       <div class="ob">Приход ${fmt(sumT(txs, 'income'))} · Расход ${fmt(sumT(txs, 'expense'))} · <span class="res ${sumT(txs, 'income') - sumT(txs, 'expense') < 0 ? 'neg' : ''}">итог ${fmt(sumT(txs, 'income') - sumT(txs, 'expense'))}</span></div>${(() => { const inc = sumT(txs, 'income'), exp = sumT(txs, 'expense'); if(!inc && !exp) return ''; const pc = inc ? exp / inc * 100 : 100; return `<div class="pbar" title="Расход ${Math.round(pc)}% от прихода"><i class="${pc > 100 ? 'over' : ''}" style="width:${Math.min(100, Math.max(2, pc))}%"></i></div>`; })()}</button>`;
   }).join('');
 }
@@ -1455,7 +1459,7 @@ function hasToday(now = Date.now()){
   const k = dayKey(now);
   return S.cashbox.some(c => tsNum(c.ts) && dayKey(tsNum(c.ts)) === k)
     || realObjects().some(o => txOf(o).some(t => Number(t.ts) && dayKey(Number(t.ts)) === k))
-    || S.stock.some(r => r.kind !== 'min' && tsNum(r.ts) && dayKey(tsNum(r.ts)) === k);
+    || S.stock.some(r => (r.kind === 'in' || r.kind === 'out') && tsNum(r.ts) && dayKey(tsNum(r.ts)) === k);
 }
 const remDue = (now = Date.now()) => S.rem.on && new Date(now).getHours() >= S.rem.hour && S.conn === 'ok' && now - S.rem.t0 > 15000 && !hasToday(now);
 const REM_TEXT = 'Сегодня ещё ничего не внесено. Запиши расходы и приходы, пока помнишь.';
@@ -1630,7 +1634,7 @@ function updateSums(){
        + r3('Взял из доли прибыли', x => negFmt(x.fromShare))
        + r3('К получению', x => `<span class="${x.owed < 0 ? 'neg' : ''}">${fmt(x.owed)}</span>`, 'tot')
        + '</table><div class="hint" style="margin-top:8px">Когда партнёр забирает деньги, сначала возвращается его вложение, потом идёт доля прибыли.</div></div>';
-  $('#sums').innerHTML = html + smDebtSummary();
+  $('#sums').innerHTML = html;
 }
 // ───────────── графики «Итогов» ─────────────
 const CH_LIGHT = ['#2F4A6D', '#A0564F', '#6B8F71', '#C49A3C', '#7A6A9A', '#4F8A8B', '#B8794B', '#6F7F94'];
@@ -1949,7 +1953,7 @@ function dismissSheet(){ const k = drSheetKey(); if(k) drSaveForm(k); closeSheet
 function openObj(id){
   const o = S.objects.find(x => x.id === id); if(!o) return;
   S.sheet = { kind: 'obj', id }; S.sheetTx.type = 'expense';
-  openSheet(`<div class="sheet-h"><h3>${esc(o.name)}</h3><button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div>
+  openSheet(`<div class="sheet-h"><h3>${esc(o.name)}</h3><div class="rowf" style="gap:8px">${o.locked ? '' : '<button class="vbtn" data-act="objEdit">Изменить</button>'}<button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div></div>
     <div class="col">
       <div class="seg" id="sh-status">${['waiting', 'working', 'done', 'cancelled'].map(s => `<button data-act="setStatus" data-s="${s}">${STATUS[s]}</button>`).join('')}</div>
       <div id="sh-info"></div>
@@ -1968,13 +1972,15 @@ function renderObjSheet(){
   $('#sh-info').innerHTML = [
     ['Тип', o.type === 'project' ? 'Проект' : 'Замер'],
     ['Партнёр', NAMES[partnerOf(o.partner)]],
+    o.client ? ['Заказчик', esc(o.client)] : null,
+    o.phone ? ['Телефон', `<a href="tel:${esc(String(o.phone).replace(/[^\d+]/g, ''))}" style="color:inherit">${esc(o.phone)}</a>`] : null,
     o.addr ? ['Адрес', esc(o.addr)] : null,
     o.area ? ['Площадь', esc(o.area) + ' м²'] : null,
     o.date ? ['Дата', esc(o.date.split('-').reverse().join('.'))] : null,
     o.note ? ['Заметка', esc(o.note)] : null,
     ['Приход', fmt(inc)], ['Расход', fmt(exp)], ['Итог по объекту', fmt(inc - exp)]
   ].filter(Boolean).map(([a, b]) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`).join('')
-    + (o.locked ? '<div class="hint" style="margin-top:6px">Объект заблокирован в старой CRM: менять нельзя.</div>' : '<button class="btn3" data-act="objEdit">Изменить данные объекта</button>');
+    + (o.locked ? '<div class="hint" style="margin-top:6px">Объект заблокирован в старой CRM: менять нельзя.</div>' : '');
   if(!$('#sh-add').dataset.ready){
     $('#sh-add').dataset.ready = '1';
     $('#sh-add').innerHTML = `<div class="card col">
@@ -2049,6 +2055,8 @@ function openObjEdit(){
   openSheet(`<div class="sheet-h"><h3>Данные объекта</h3><button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div>
     <div class="col">
       <div class="fl"><span class="hint">Название</span><input class="in" id="oe-name" value="${esc(o.name)}" autocomplete="off"></div>
+      <div class="two"><div class="fl"><span class="hint">Заказчик</span><input class="in" id="oe-client" value="${esc(o.client || '')}" autocomplete="off"></div>
+        <div class="fl"><span class="hint">Телефон заказчика</span><input class="in" id="oe-phone" value="${esc(o.phone || '')}" inputmode="tel" autocomplete="off"></div></div>
       <div class="fl"><span class="hint">Адрес</span><input class="in" id="oe-addr" value="${esc(o.addr || '')}" autocomplete="off"></div>
       <div class="two"><div class="fl"><span class="hint">Площадь, м²</span><input class="in" id="oe-area" inputmode="decimal" value="${esc(o.area || '')}" autocomplete="off"></div>
         <div class="fl"><span class="hint">Дата</span><input class="in" id="oe-date" type="date" value="${esc(o.date || '')}"></div></div>
@@ -2062,7 +2070,7 @@ function saveObjEdit(){
   const id = S.sheet && S.sheet.id, o = S.objects.find(x => x.id === id); if(!o || o.locked) return;
   const name = $('#oe-name').value.replace(/\s+/g, ' ').trim();
   if(!name){ toast('Введи название'); return; }
-  const patch = { name, addr: $('#oe-addr').value.trim(), area: parseFloat(String($('#oe-area').value).replace(',', '.')) || 0, date: $('#oe-date').value, note: $('#oe-note').value.trim(), partner: S.oePartner };
+  const patch = { name, client: $('#oe-client').value.trim(), phone: $('#oe-phone').value.trim(), addr: $('#oe-addr').value.trim(), area: parseFloat(String($('#oe-area').value).replace(',', '.')) || 0, date: $('#oe-date').value, note: $('#oe-note').value.trim(), partner: S.oePartner };
   const jobs = [() => adapter.updateObject(id, patch)];
   // название объекта дублируется в записях склада: обновляем и там
   if(name !== o.name) S.stock.filter(r => r.objectId === id).forEach(r => jobs.push(() => adapter.updateStock(r.id, { objectName: name })));
@@ -2077,6 +2085,7 @@ function openNewObj(){
     <div class="col">
       <div class="seg" id="no-type"><button data-act="noType" data-t="measure">Замер</button><button data-act="noType" data-t="project">Проект</button></div>
       <input class="in" id="no-name" placeholder="Название, например: Квартира Чиланзар" autocomplete="off">
+      <div class="two"><input class="in" id="no-client" placeholder="Заказчик" autocomplete="off"><input class="in" id="no-phone" placeholder="Телефон" inputmode="tel" autocomplete="off"></div>
       <input class="in" id="no-addr" placeholder="Адрес" autocomplete="off">
       <div class="rowf"><input class="in" id="no-area" placeholder="Площадь, м²" inputmode="decimal"><input class="in" id="no-date" type="date"></div>
       <div id="no-adv-wrap"><input class="in" id="no-adv" placeholder="Аванс, сум (для проекта)" inputmode="numeric"></div>
@@ -2103,7 +2112,7 @@ function createObj(){
     if(!(adv > 0)){ toast('Для проекта нужен аванс'); return; }
   }
   const obj = {
-    name, createdBy: S.me, addr: $('#no-addr').value.trim(), area: parseFloat($('#no-area').value) || 0,
+    name, client: $('#no-client').value.trim(), phone: $('#no-phone').value.trim(), createdBy: S.me, addr: $('#no-addr').value.trim(), area: parseFloat($('#no-area').value) || 0,
     date: $('#no-date').value, note: $('#no-note').value.trim(), type: NEW.type, partner: NEW.partner,
     status: NEW.type === 'project' ? 'working' : 'waiting', locked: false, photo: '',
     transactions: NEW.type === 'project' ? [{ id: newId(), ts: Date.now(), desc: 'Аванс', amount: adv, type: 'income', cat: '💰 Аванс', createdBy: S.me, locked: false }] : []
@@ -2204,6 +2213,14 @@ function updateStock(){
     const rr = $('#st-rate-row'), ri = $('#st-rate'); rr.hidden = out || st.cur !== 'usd';
     if(!rr.hidden && document.activeElement !== ri && !ri.value) ri.value = S.rate ? fmt(S.rate) : '';
     $('#st-price').placeholder = st.cur === 'usd' ? '0,27' : '3 240';
+    // материал есть в прайсе закупки: подставляем его цену, пока поле цены пустое
+    const pi = !out && priceOf(nm.value), pe = $('#st-price');
+    // название поменяли: подставленную раньше цену (если её не правили руками) убираем
+    if(pe.dataset.auto && pe.dataset.auto !== matKey(nm.value) && pe.value === pe.dataset.autoVal){ pe.value = ''; pe.dataset.auto = ''; }
+    if(pi && Number(pi.buy) > 0 && !pe.value && pe.dataset.auto !== matKey(nm.value) && document.activeElement !== pe){
+      pe.value = String(pi.buy).replace('.', ','); pe.dataset.auto = matKey(nm.value); pe.dataset.autoVal = pe.value; st.cur = pi.cur === 'usd' ? 'usd' : 'uzs';
+      $$('#st-cur button').forEach(b => b.classList.toggle('on', b.dataset.c === st.cur));
+    }
     const sw = $('#st-wal'), swh = WALLETS.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
     if(sw.dataset.h !== swh){ sw.innerHTML = swh; sw.dataset.h = swh; sw.value = LS.get('ar_wallet') || 'cash_uzs'; }
     $('#st-wal-box').hidden = out || st.src === 'none';
@@ -2457,7 +2474,7 @@ const DR = {
   entry: { title: 'Запись', core: ['entry-text'], ids: ['entry-text', 'entry-rate'], inline: true },
   stock: { title: 'Склад', core: ['st-mat', 'st-qty', 'st-price'], ids: ['st-mat', 'st-qty', 'st-price', 'st-rate', 'st-date', 'st-obj'], inline: true },
   ai:    { title: 'Помощник', core: ['ai-text'], ids: ['ai-text'], inline: true },
-  new:   { title: 'Новый объект', core: ['no-name', 'no-addr', 'no-area', 'no-adv', 'no-note'], ids: ['no-name', 'no-addr', 'no-area', 'no-date', 'no-adv', 'no-note'] },
+  new:   { title: 'Новый объект', core: ['no-name', 'no-client', 'no-phone', 'no-addr', 'no-area', 'no-adv', 'no-note'], ids: ['no-name', 'no-client', 'no-phone', 'no-addr', 'no-area', 'no-date', 'no-adv', 'no-note'] },
   obj:   { title: 'Запись в объекте', core: ['sh-text'], ids: ['sh-text', 'sh-rate'] },
   edit:  { title: 'Правка записи', core: ['ed-desc', 'ed-amt', 'ed-rate'], ids: ['ed-desc', 'ed-amt', 'ed-rate'] }
 };
@@ -2927,7 +2944,7 @@ function repMonths(){
   const set = new Set([ymOf(Date.now())]);
   S.cashbox.forEach(c => { const t = tsNum(c.ts); if(t) set.add(ymOf(t)); });
   realObjects().forEach(o => txOf(o).forEach(t => { if(Number(t.ts)) set.add(ymOf(Number(t.ts))); }));
-  S.stock.forEach(r => { const t = tsNum(r.ts); if(t && r.kind !== 'min') set.add(ymOf(t)); });
+  S.stock.forEach(r => { const t = tsNum(r.ts); if(t && (r.kind === 'in' || r.kind === 'out')) set.add(ymOf(t)); });
   return [...set].sort((a, b) => b - a);
 }
 function updateReportMonths(){
@@ -3307,495 +3324,136 @@ async function aiApprove(id){
 async function aiReject(id){ try { await api('/actions/reject', { id }); } catch(e){ toast(e.message); } aiPull(); }
 
 // ───────────── Смета, прайс, долги ─────────────
-// <smeta>
-// Коллекция «smeta» в базе, поле kind: price (позиция прайса: закупка и продажа), est (смета объекта),
-// debt (долг), debtpay (платёж по долгу). Склад не трогаем: прайс — это плановые цены, склад — факт покупки.
-// Цены закупки и маржа есть только внутри приложения. Документ для клиента собирает smClientDoc: он не читает ни закупку, ни затраты.
+// <price>
+// Прайс закупки: цены, по которым мы покупаем материал. Хранится в коллекции stock (kind: price, material = название),
+// поэтому название из прайса подсказывается на складе, а цена подставляется в приход.
 S.smeta = []; S.smetaErr = '';
-S.sm = { view: 'est', edit: null, built: false, dir: 'owed', pf: null, last: { body: '' } };
-const SM_UNITS = ['м²', 'пог.м', 'шт', 'компл.'];
-const SM_GROUPS = ['Полотно', 'Багет и профили', 'Гардины', 'Разделители', 'Свет', 'Работы и прочее'];
-// Только названия типовых позиций (по справочнику «Замера»). Цены вписывает владелец, мы их не придумываем.
-const SM_SEED = [
-  ['Полотно и монтаж', 0, 'м²'],
-  ['ПВХ багет простой', 1, 'пог.м'], ['Теневой ПВХ', 1, 'пог.м'], ['Теневой алюминий', 1, 'пог.м'], ['Теневой краб', 1, 'пог.м'],
-  ['Алюминиевый простой', 1, 'пог.м'], ['Парящий', 1, 'пог.м'], ['Парящий большой', 1, 'пог.м'], ['Раунд', 1, 'пог.м'],
-  ['Ёжик (клипса)', 1, 'пог.м'], ['Переход уровня', 1, 'пог.м'],
-  ['ПК-14 однорядная', 2, 'пог.м'], ['ПК-14 двухрядная', 2, 'пог.м'], ['ПК-14 трёхрядная', 2, 'пог.м'],
-  ['ПК-15 однорядная', 2, 'пог.м'], ['ПК-15 двухрядная', 2, 'пог.м'], ['ПК-15 трёхрядная', 2, 'пог.м'],
-  ['Гардина ПК-12', 2, 'пог.м'], ['Ниша-обрыв', 2, 'пог.м'], ['Ниша с загибом', 2, 'пог.м'], ['Накладной карниз', 2, 'пог.м'],
-  ['Теневой разделитель', 3, 'пог.м'], ['Разделитель со вставкой', 3, 'пог.м'], ['Разделитель со вставкой алюминиевый', 3, 'пог.м'], ['Слот-система', 3, 'пог.м'],
-  ['Спот', 4, 'шт'], ['Люстра', 4, 'шт'], ['Световая линия', 4, 'пог.м'], ['Трековая шина', 4, 'пог.м'], ['Накладной трек', 4, 'пог.м'],
-  ['Обход трубы', 5, 'шт'], ['Скругление угла', 5, 'шт'], ['Отверстие под технику', 5, 'шт']
+S.pc = { lines: [] };
+const PR_GROUPS = ['Полотно', 'Профиль и багет', 'Свет', 'Крепёж и расходники', 'Прочее'];
+const PR_UNITS = ['м²', 'м', 'пог.м', 'шт', 'рул', 'кг', 'упак', 'л', 'компл.'];
+// Только названия типовых материалов. Цены вписывает владелец, мы их не придумываем.
+const PR_SEED = [
+  ['Полотно матовое', 0, 'м²'], ['Полотно глянцевое', 0, 'м²'], ['Полотно сатиновое', 0, 'м²'],
+  ['Багет ПВХ', 1, 'м'], ['Профиль теневой', 1, 'м'], ['Профиль парящий', 1, 'м'], ['Вставка', 1, 'м'], ['Профиль для световых линий', 1, 'м'],
+  ['Светильник (спот)', 2, 'шт'], ['Светодиодная лента', 2, 'м'], ['Блок питания', 2, 'шт'], ['Площадка под светильник', 2, 'шт'], ['Кольцо термо', 2, 'шт'],
+  ['Дюбель-гвозди', 3, 'упак'], ['Саморезы', 3, 'упак'], ['Клей', 3, 'шт'], ['Маскировочная лента', 3, 'шт']
 ];
-const SM_TERMS = 'Цена действительна 7 дней.';
-const smKind = k => S.smeta.filter(r => r.kind === k);
-const smNum = v => { const x = numOf(v); return isNaN(x) ? 0 : x; };
-const smIn = n => (Number(n) ? String(Math.round(Number(n) * 100) / 100).replace('.', ',') : '');
 const dateTs = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? (v === todayStr() ? Date.now() : new Date(v + 'T12:00:00').getTime()) : NaN;
-const smPrice = (v, cur) => (cur === 'usd' ? '$' + fmt2(v) : fmt(v));
-function smFirm(){ try { const f = JSON.parse(LS.get('ar_firm') || 'null'); return { name: (f && f.name) || '', phone: (f && f.phone) || '' }; } catch(e){ return { name: '', phone: '' }; } }
+const priceList = () => S.stock.filter(r => r.kind === 'price');
+const priceOf = name => priceList().find(r => matKey(r.material) === matKey(name));
+const prSum = (v, cur) => cur === 'usd' ? (Number(S.rate) > 0 ? Math.round(v * S.rate) : 0) : Math.round(v);
+const prTxt = (v, cur) => cur === 'usd' ? '$' + fmt2(v) : fmt(v) + ' сум';
+const prNum = v => { const x = numOf(v); return isNaN(x) ? 0 : x; };
 
-// Расчёт сметы. Цены в строке — снимок на момент добавления: прайс потом меняется, старые сметы остаются как были.
-function smCalc(E){
-  const rate = Number(E.rate) || 0;
-  const u = (v, cur) => (cur === 'usd' ? (Number(v) || 0) * rate : (Number(v) || 0));
-  let client = 0, buy = 0;
-  const rows = (E.lines || []).map(l => {
-    const q = Number(l.qty) || 0, sellU = u(l.sell, l.cur), buyU = u(l.buy, l.cur);
-    const s = Math.round(q * sellU), b = Math.round(q * buyU);
-    client += s; buy += b;
-    return { name: l.name || '', unit: l.unit || '', q, sellU, buyU, s, b };
-  });
-  const other = (E.costs || []).reduce((a, c) => a + (Number(c.sum) || 0), 0);
-  const cost = buy + other, margin = client - cost;
-  const used = rows.filter(r => r.q > 0);
-  return {
-    rows, client, buy, other, cost, margin, pct: client > 0 ? margin / client * 100 : 0,
-    noRate: !rate && (E.lines || []).some(l => l.cur === 'usd' && Number(l.qty) > 0),
-    noSell: used.filter(r => !(r.sellU > 0)).length,
-    noBuy: used.filter(r => !(r.buyU > 0)).length
-  };
+function prCalcHtml(){
+  const ps = priceList().slice().sort((a, b) => String(a.material).localeCompare(String(b.material), 'ru'));
+  const lines = S.pc.lines.filter(l => ps.some(p => p.id === l.id));
+  S.pc.lines = lines;
+  const rows = lines.map((l, i) => { const p = ps.find(x => x.id === l.id);
+    return `<div class="pcr"><div class="pcn"><b>${esc(p.material)}</b><span class="hint">${prTxt(p.buy, p.cur)} за ${esc(p.unit || 'ед.')}</span></div>
+      <input class="in" inputmode="decimal" autocomplete="off" data-pc="${i}" value="${esc(l.qty ? String(l.qty).replace('.', ',') : '')}" placeholder="кол-во" aria-label="Количество, ${esc(p.unit || '')}">
+      <div class="pcs num" id="pc-s-${i}"></div><button class="x" data-act="pcDel" data-i="${i}" aria-label="Убрать">✕</button></div>`; }).join('');
+  return `<div class="card col" id="pc-card"><div class="lbl">Посчитать материал на объект</div>
+    <div class="hint">Выбери материалы и впиши количество: сумма считается по закупочным ценам из прайса.</div>
+    ${rows}
+    <select class="in" id="pc-add"><option value="">+ Добавить материал…</option>${ps.map(p => `<option value="${esc(p.id)}">${esc(p.material)}, ${esc(p.unit || '')}</option>`).join('')}</select>
+    <div class="rowf" style="justify-content:space-between"><span class="hint">Итого материал</span><b class="num" id="pc-total" style="font-size:20px">0 сум</b></div>
+    <div class="hint" id="pc-note"></div>
+    ${lines.length ? '<button class="btn3" data-act="pcClear">Очистить расчёт</button>' : ''}</div>`;
 }
-
-// ── список смет ──
-function smEstList(){
-  const ests = smKind('est').sort((a, b) => (b.no || 0) - (a.no || 0));
-  const f = smFirm();
-  let h = `<button class="btn" data-act="smNewEst" style="margin-bottom:12px">Новая смета</button>`;
-  if(!ests.length) h += `<div class="empty">Смет пока нет.<br>Сначала заполни «Прайс», потом создай смету.</div>`;
-  h += ests.map(e => {
-    const c = smCalc(e);
-    return `<button class="obj" data-act="smOpenEst" data-id="${esc(e.id)}">
-      <div class="ot"><span>${esc(e.name)}</span><span class="st">№ ${esc(e.no || '')}</span></div>
-      <div class="om">${esc(e.client || '')}${e.client && e.addr ? ' · ' : ''}${esc(e.addr || '')}</div>
-      <div class="ob">Клиенту ${fmt(c.client)} · затраты ${fmt(c.cost)} · остаётся <b class="${c.margin < 0 ? 'neg' : ''}">${fmt(c.margin)}</b> (${Math.round(c.pct)}%)</div></button>`;
-  }).join('');
-  h += `<div class="card col" style="margin-top:16px"><div class="lbl">Шапка сметы для клиента</div>
-    <div class="fl"><span class="hint">Название фирмы</span><input class="in" data-sm="firmName" value="${esc(f.name)}" placeholder="Натяжные потолки"></div>
-    <div class="fl"><span class="hint">Телефон</span><input class="in" data-sm="firmPhone" inputmode="tel" value="${esc(f.phone)}" placeholder="+998 ..."></div></div>`;
-  return h;
+function prCalcTotals(){
+  const ps = priceList(); let tot = 0, usdNoRate = false;
+  S.pc.lines.forEach((l, i) => { const p = ps.find(x => x.id === l.id); if(!p) return;
+    const v = (Number(l.qty) || 0) * (Number(p.buy) || 0), uzs = prSum(v, p.cur);
+    if(p.cur === 'usd' && !(Number(S.rate) > 0) && v) usdNoRate = true;
+    tot += uzs; const el = document.getElementById('pc-s-' + i); if(el) el.textContent = p.cur === 'usd' ? '$' + fmt2(v) : fmt(v); });
+  const t = $('#pc-total'); if(t) t.textContent = fmt(tot) + ' сум';
+  const n = $('#pc-note'); if(n) n.textContent = usdNoRate ? 'Есть цены в долларах, а курс не задан: задай его в «Ещё → Курс доллара».' : (ps.some(p => p.cur === 'usd') && S.pc.lines.length ? 'Доллары пересчитаны по курсу ' + fmt(S.rate) + '.' : '');
 }
-
-// ── прайс ──
-function smPriceList(){
-  const ps = smKind('price');
-  let h = `<div class="hint" style="margin-bottom:10px">Закупка — сколько позиция стоит вам. Продажа — сколько вы берёте с клиента. Эти цены видите только вы. Склад ведётся отдельно.</div>
-    <div class="two" style="margin-bottom:12px"><button class="btn" data-act="smNewPrice">+ Позиция</button>
-    <button class="btn2" data-act="smSeed">Добавить типовые позиции</button></div>`;
-  if(!ps.length) return h + `<div class="empty">Прайс пуст.<br>«Типовые позиции» добавит названия профилей, гардин, света и работ — цены впишешь сам.</div>`;
-  const groups = SM_GROUPS.concat([...new Set(ps.map(p => p.group).filter(g => g && !SM_GROUPS.includes(g)))]);
+function prListHtml(){
+  const ps = priceList();
+  let h = `<div class="card col" style="margin-bottom:14px"><div class="hint">Это цены, по которым мы <b>покупаем</b> материал у поставщиков. Клиенту они не показываются. При приходе на склад цена подставляется сама, а здесь можно посчитать, во сколько обойдётся материал на объект.</div>
+    <div class="two"><button class="btn" data-act="prNew">+ Материал</button><button class="btn2" data-act="prSeed">Типовые материалы</button></div></div>`;
+  if(ps.length) h += prCalcHtml();
+  if(!ps.length) return h + '<div class="empty">Прайс пуст.<br>«Типовые материалы» добавит названия полотна, профилей, света и крепежа. Цены впишешь сам.</div>';
+  const mats = stockModelNow();
+  const groups = PR_GROUPS.concat([...new Set(ps.map(p => p.group).filter(g => g && !PR_GROUPS.includes(g)))]);
   groups.forEach(g => {
-    const xs = ps.filter(p => (p.group || SM_GROUPS[5]) === g).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    const xs = ps.filter(p => (p.group || 'Прочее') === g).sort((a, b) => String(a.material).localeCompare(String(b.material), 'ru'));
     if(!xs.length) return;
-    h += `<div class="lbl" style="margin:14px 0 6px">${esc(g)}</div>`;
-    h += xs.map(p => {
-      const nb = !(Number(p.sell) > 0), mk = Number(p.buy) > 0 && Number(p.sell) > 0 ? Math.round((p.sell - p.buy) / p.buy * 100) + '%' : '';
-      return `<button class="obj" data-act="smOpenPrice" data-id="${esc(p.id)}">
-        <div class="ot"><span>${esc(p.name)}</span><span class="st">${esc(p.unit)}</span></div>
-        <div class="ob">${nb ? '<span class="neg">цена продажи не задана</span>' : `Закупка ${smPrice(p.buy, p.cur)} · Продажа <b>${smPrice(p.sell, p.cur)}</b>${mk ? ' · наценка ' + mk : ''}`}${p.cur === 'usd' ? ' <span class="hint">($)</span>' : ''}</div></button>`;
-    }).join('');
+    h += `<div class="lbl" style="margin:16px 4px 6px">${esc(g)}</div><div class="dg">` + xs.map(p => {
+      const e = mats.find(x => x.key === matKey(p.material)), last = e && e.last;
+      const no = !(Number(p.buy) > 0);
+      return `<button class="row prr" data-act="prOpen" data-id="${esc(p.id)}"><div class="rb"><div class="rd">${esc(p.material)}</div>
+        <div class="rt">${esc(p.unit || '')}${last ? ' · последняя закупка ' + fmt(last.price) + ' сум' : ''}${e && e.left ? ' · на складе ' + fmt2(e.left) : ''}</div></div>
+        <div class="ra ${no ? 'neg' : ''}">${no ? 'нет цены' : prTxt(p.buy, p.cur)}</div></button>`;
+    }).join('') + '</div>';
   });
   return h;
 }
-function smPriceForm(id){
-  const p = id ? smKind('price').find(x => x.id === id) : null;
-  S.sheet = { kind: 'sm' }; S.sm.pf = { id: id || '', cur: (p && p.cur) || 'uzs' };
-  const grp = (p && p.group) || SM_GROUPS[1], unit = (p && p.unit) || 'пог.м';
-  openSheet(`<div class="col">
-    <div class="rowf"><h2 class="h" style="margin:0;flex:1">${p ? 'Позиция прайса' : 'Новая позиция'}</h2><button class="btn3" data-act="closeSheet">Закрыть</button></div>
-    <div class="fl"><span class="hint">Название</span><input class="in" id="sp-name" value="${esc(p ? p.name : '')}" autocomplete="off" placeholder="например: Парящий профиль"></div>
-    <div class="two">
-      <div class="fl"><span class="hint">Группа</span><select class="in" id="sp-group">${SM_GROUPS.map(g => `<option${g === grp ? ' selected' : ''}>${esc(g)}</option>`).join('')}${grp && !SM_GROUPS.includes(grp) ? `<option selected>${esc(grp)}</option>` : ''}</select></div>
-      <div class="fl"><span class="hint">Единица</span><select class="in" id="sp-unit">${SM_UNITS.map(x => `<option${x === unit ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-    </div>
-    <div class="fl"><span class="hint">Валюта цен</span><div class="seg" id="sp-cur"><button data-act="smPriceCur" data-c="uzs">Сум</button><button data-act="smPriceCur" data-c="usd">Доллар</button></div></div>
-    <div class="two">
-      <div class="fl"><span class="hint">Закупка (для себя)</span><input class="in" id="sp-buy" inputmode="decimal" autocomplete="off" value="${esc(smIn(p && p.buy))}" placeholder="0"></div>
-      <div class="fl"><span class="hint">Продажа (клиенту)</span><input class="in" id="sp-sell" inputmode="decimal" autocomplete="off" value="${esc(smIn(p && p.sell))}" placeholder="0"></div>
-    </div>
-    <div class="hint" id="sp-mk"></div>
-    <div class="two"${p ? '' : ' style="grid-template-columns:1fr"'}>${p ? '<button class="btn2" data-act="smPriceDel">Удалить</button>' : ''}<button class="btn" data-act="smPriceSave">Сохранить</button></div>
-  </div>`);
-  smPriceCurUi();
+function prForm(id){
+  const p = id ? priceList().find(x => x.id === id) : null;
+  S.sheet = { kind: 'pr' }; S.pr = { id: id || '', cur: (p && p.cur) || 'uzs' };
+  const grp = (p && p.group) || PR_GROUPS[1], unit = (p && p.unit) || 'м';
+  openSheet(`<div class="sheet-h"><h3>${p ? 'Материал в прайсе' : 'Новый материал'}</h3><button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div>
+    <div class="col">
+      <div class="fl"><span class="hint">Название (так же, как пишешь на складе)</span><input class="in" id="pr-name" value="${esc(p ? p.material : '')}" autocomplete="off" placeholder="например: Профиль теневой"></div>
+      <div class="two">
+        <div class="fl"><span class="hint">Группа</span><select class="in" id="pr-group">${PR_GROUPS.map(g => `<option${g === grp ? ' selected' : ''}>${esc(g)}</option>`).join('')}${grp && !PR_GROUPS.includes(grp) ? `<option selected>${esc(grp)}</option>` : ''}</select></div>
+        <div class="fl"><span class="hint">Единица</span><select class="in" id="pr-unit">${[...new Set([...PR_UNITS, unit])].map(x => `<option${x === unit ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      </div>
+      <div class="fl"><span class="hint">Валюта</span><div class="seg" id="pr-cur"><button data-act="prCur" data-c="uzs">Сум</button><button data-act="prCur" data-c="usd">Доллар</button></div></div>
+      <div class="fl"><span class="hint">Цена закупки за единицу</span><input class="in" id="pr-buy" inputmode="decimal" autocomplete="off" value="${esc(p && Number(p.buy) ? String(p.buy).replace('.', ',') : '')}" placeholder="0"></div>
+      <div class="two"${p ? '' : ' style="grid-template-columns:1fr"'}>${p ? '<button class="btn2" style="color:var(--red)" data-act="prDel">Удалить</button>' : ''}<button class="btn" data-act="prSave">Сохранить</button></div>
+    </div>`);
+  prCurUi();
 }
-function smPriceCurUi(){
-  $$('#sp-cur button').forEach(b => b.classList.toggle('on', b.dataset.c === S.sm.pf.cur));
-  const mk = $('#sp-mk'); if(!mk) return;
-  const b = smNum(($('#sp-buy') || {}).value), s = smNum(($('#sp-sell') || {}).value);
-  mk.textContent = b > 0 && s > 0 ? `Наценка ${Math.round((s - b) / b * 100)}%, с единицы остаётся ${fmt2(s - b)}${S.sm.pf.cur === 'usd' ? ' $' : ' сум'}` : '';
-}
-function smPriceSave(){
-  const pf = S.sm.pf, name = $('#sp-name').value.replace(/\s+/g, ' ').trim();
-  const bRaw = $('#sp-buy').value.trim(), sRaw = $('#sp-sell').value.trim();
+function prCurUi(){ $$('#pr-cur button').forEach(b => b.classList.toggle('on', b.dataset.c === S.pr.cur)); }
+function prSave(){
+  const name = $('#pr-name').value.replace(/\s+/g, ' ').trim(), raw = $('#pr-buy').value.trim();
   if(!name){ toast('Впиши название'); return; }
-  if((bRaw && isNaN(numOf(bRaw))) || (sRaw && isNaN(numOf(sRaw)))){ toast('Цена: только число'); return; }
-  const old = pf.id ? smKind('price').find(x => x.id === pf.id) : null;
-  const rec = { kind: 'price', name, group: $('#sp-group').value, unit: $('#sp-unit').value, cur: pf.cur, buy: smNum(bRaw), sell: smNum(sRaw), ts: old ? (tsNum(old.ts) || Date.now()) : Date.now(), createdBy: old ? (old.createdBy || S.me) : S.me };
-  guard(() => pf.id ? adapter.updateSmeta(pf.id, rec) : adapter.addSmeta(rec), 'Позиция сохранена');
+  if(raw && isNaN(numOf(raw))){ toast('Цена: только число'); return; }
+  const old = S.pr.id ? priceList().find(x => x.id === S.pr.id) : null;
+  const dup = priceList().find(x => matKey(x.material) === matKey(name) && x.id !== S.pr.id);
+  if(dup){ toast('Такой материал уже есть в прайсе'); return; }
+  const rec = { kind: 'price', material: name, group: $('#pr-group').value, unit: $('#pr-unit').value, cur: S.pr.cur, buy: prNum(raw), ts: old ? (tsNum(old.ts) || Date.now()) : Date.now(), createdBy: old ? (old.createdBy || S.me) : S.me, ...(old ? { editedBy: S.me, editedTs: Date.now() } : {}) };
   closeSheet();
+  guard(() => old ? adapter.updateStock(old.id, rec) : adapter.addStock(rec), 'Сохранено');
 }
-function smPriceDel(){
-  const id = S.sm.pf && S.sm.pf.id; if(!id) return;
-  if(!confirm('Удалить позицию из прайса? В уже составленных сметах она останется.')) return;
-  guard(() => adapter.deleteSmeta(id), 'Удалено'); closeSheet();
+function prDel(){
+  const id = S.pr && S.pr.id; if(!id) return;
+  if(!confirm('Удалить материал из прайса? Записи склада останутся.')) return;
+  closeSheet(); guard(() => adapter.deleteStock(id), 'Удалено');
 }
-function smSeed(){
-  const have = new Set(smKind('price').map(p => matKey(p.name)));
-  const add = SM_SEED.filter(x => !have.has(matKey(x[0])));
-  if(!add.length){ toast('Все типовые позиции уже есть'); return; }
+function prSeed(){
+  const have = new Set(priceList().map(p => matKey(p.material)));
+  const add = PR_SEED.filter(x => !have.has(matKey(x[0])));
+  if(!add.length){ toast('Все типовые материалы уже есть'); return; }
   const now = Date.now();
-  guard(() => Promise.all(add.map((x, i) => adapter.addSmeta({ kind: 'price', name: x[0], group: SM_GROUPS[x[1]], unit: x[2], cur: 'uzs', buy: 0, sell: 0, ts: now + i, createdBy: S.me }))), 'Добавлено позиций: ' + add.length + '. Впиши цены');
+  guard(() => Promise.all(add.map((x, i) => adapter.addStock({ kind: 'price', material: x[0], group: PR_GROUPS[x[1]], unit: x[2], cur: 'uzs', buy: 0, ts: now + i, createdBy: S.me }))), 'Добавлено: ' + add.length + '. Впиши цены');
 }
-
-// ── редактор сметы ──
-function smNewEst(){
-  const nos = smKind('est').map(e => Number(e.no) || 0);
-  S.sm.edit = { no: Math.max(0, ...nos) + 1, name: '', client: '', addr: '', objectId: '', rate: S.rate || 0, lines: [], costs: [], terms: SM_TERMS, ts: Date.now() };
-  S.sm.built = false; updateSmeta();
-}
-function smOpenEst(id){
-  const e = smKind('est').find(x => x.id === id); if(!e) return;
-  S.sm.edit = JSON.parse(JSON.stringify({ lines: [], costs: [], ...e }));
-  S.sm.built = false; updateSmeta(); window.scrollTo(0, 0);
-}
-function smBack(){ S.sm.edit = null; S.sm.built = false; S.sm.last.body = ''; updateSmeta(); }
-function smLineHtml(l, i){
-  const usd = l.cur === 'usd' ? ', $' : '';
-  const head = l.custom
-    ? `<input class="in" data-sm="lname" data-i="${i}" value="${esc(l.name)}" placeholder="Название позиции"><select class="in" data-sm="lunit" data-i="${i}" style="max-width:110px">${SM_UNITS.map(x => `<option${x === l.unit ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`
-    : `<b style="flex:1">${esc(l.name)}</b>`;
-  return `<div class="card col" style="margin-bottom:8px">
-    <div class="rowf">${head}<button class="link-del" data-act="smDelLine" data-i="${i}">убрать</button></div>
-    <div class="sm-g">
-      <div class="fl"><span class="hint">Кол-во, ${esc(l.unit)}</span><input class="in" inputmode="decimal" autocomplete="off" data-sm="qty" data-i="${i}" value="${esc(smIn(l.qty))}" placeholder="0"></div>
-      <div class="fl"><span class="hint">Цена клиенту${usd}</span><input class="in" inputmode="decimal" autocomplete="off" data-sm="sell" data-i="${i}" value="${esc(smIn(l.sell))}" placeholder="0"></div>
-      <div class="fl"><span class="hint">Сумма, сум</span><div class="sm-sum" id="sm-ls-${i}">—</div></div>
-    </div>
-    <div class="sm-g sm-int"><div class="fl"><span class="hint">Закупка${usd}</span><input class="in" inputmode="decimal" autocomplete="off" data-sm="buy" data-i="${i}" value="${esc(smIn(l.buy))}" placeholder="0"></div>
-      <div class="fl"><span class="hint">Затраты, сум</span><div class="sm-sum" id="sm-lb-${i}">—</div></div><span class="sm-tag" style="align-self:end;padding-bottom:12px">только для нас</span></div>
-  </div>`;
-}
-function smEditRender(){
-  const E = S.sm.edit; if(!E) return;
-  S.sm.built = true;
-  const prices = smKind('price');
-  const groups = SM_GROUPS.concat([...new Set(prices.map(p => p.group).filter(g => g && !SM_GROUPS.includes(g)))]);
-  const opts = groups.map(g => {
-    const xs = prices.filter(p => (p.group || SM_GROUPS[5]) === g).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-    return xs.length ? `<optgroup label="${esc(g)}">${xs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}, ${esc(p.unit)}</option>`).join('')}</optgroup>` : '';
-  }).join('');
-  const objOpts = '<option value="">Не привязана</option>' + realObjects().filter(o => o.status !== 'cancelled').map(o => `<option value="${esc(o.id)}"${o.id === E.objectId ? ' selected' : ''}>${esc(o.name)}</option>`).join('');
-  const costs = (E.costs || []).map((c, i) => `<div class="rowf"><input class="in" data-sm="cname" data-i="${i}" value="${esc(c.name)}" placeholder="Что (транспорт, доставка…)"><input class="in" inputmode="decimal" autocomplete="off" data-sm="csum" data-i="${i}" value="${esc(smIn(c.sum))}" placeholder="сумма" style="max-width:130px"><button class="link-del" data-act="smDelCost" data-i="${i}">×</button></div>`).join('');
-  $('#sm-body').innerHTML = `
-    <div class="rowf" style="margin-bottom:10px"><button class="btn3" data-act="smBack">← Все сметы</button><span class="hint" style="margin-left:auto">Смета № ${esc(E.no || '')}</span></div>
-    <div class="card col">
-      <div class="fl"><span class="hint">Объект</span><input class="in" data-sm="name" value="${esc(E.name)}" placeholder="например: Квартира, Чиланзар"></div>
-      <div class="two"><div class="fl"><span class="hint">Заказчик</span><input class="in" data-sm="client" value="${esc(E.client || '')}"></div>
-        <div class="fl"><span class="hint">Адрес</span><input class="in" data-sm="addr" value="${esc(E.addr || '')}"></div></div>
-      <div class="fl"><span class="hint">Объект в Тетради (для сравнения «план и факт»)</span><select class="in" data-sm="objectId">${objOpts}</select></div>
-    </div>
-    <div class="lbl" style="margin:16px 0 6px">Позиции (клиент видит название, количество, цену и сумму)</div>
-    ${(E.lines || []).map(smLineHtml).join('')}
-    <select class="in" id="sm-add"><option value="">+ Добавить позицию…</option>${opts}<option value="__custom">Своя позиция (нет в прайсе)</option></select>
-    ${prices.length ? '' : '<div class="hint" style="margin-top:6px">Прайс пуст: можно добавить «Свою позицию» или сначала заполнить вкладку «Прайс».</div>'}
-    <div class="card col sm-priv" style="margin-top:16px">
-      <div class="sm-tag">Только для нас · клиент этого не увидит</div>
-      <div class="lbl">Прочие расходы по объекту</div>
-      ${costs}
-      <button class="btn2" data-act="smAddCost">+ Расход (транспорт, доставка…)</button>
-      <div class="fl"><span class="hint">Курс, сум за $1 (для позиций в долларах)</span><input class="in" inputmode="numeric" autocomplete="off" data-sm="rate" value="${esc(E.rate ? fmt(E.rate) : '')}" placeholder="например 12 000"></div>
-      <table class="t" style="margin-top:4px">
-        <tr><td>Цена для клиента</td><td id="sm-t-client">—</td></tr>
-        <tr><td>Материалы по закупке</td><td id="sm-t-buy">—</td></tr>
-        <tr><td>Прочие расходы</td><td id="sm-t-other">—</td></tr>
-        <tr class="tot"><td>Нужно на реализацию</td><td id="sm-t-cost">—</td></tr>
-        <tr class="tot"><td>Остаётся (маржа)</td><td id="sm-t-margin">—</td></tr>
-        <tr><td>Маржинальность</td><td id="sm-t-pct">—</td></tr>
-      </table>
-      <div class="warn" id="sm-warn"></div>
-    </div>
-    <div id="sm-pf"></div>
-    <div class="card col" style="margin-top:14px"><div class="fl"><span class="hint">Условия в смете для клиента (каждая строка отдельным пунктом)</span><textarea class="in" data-sm="terms" rows="3">${esc(E.terms || '')}</textarea></div></div>
-    <div class="col" style="margin-top:14px">
-      <button class="btn" data-act="smSave">Сохранить смету</button>
-      <button class="btn2" data-act="smClient">Смета для клиента</button>
-      ${E.id && !E.objectId ? '<button class="btn2" data-act="smMakeObj">Создать объект в Тетради из этой сметы</button>' : ''}
-      ${E.id ? '<button class="btn2" data-act="smDup">Сделать копию (новая смета с теми же позициями)</button><button class="btn3" data-act="smDel" style="color:var(--red)">Удалить смету</button>' : ''}
-    </div>`;
-  smTotals(); smPlanFact();
-}
-function smTotals(){
-  const E = S.sm.edit; if(!E) return;
-  const c = smCalc(E), set = (id, v, cls) => { const el = document.getElementById(id); if(el){ el.textContent = v; if(cls !== undefined) el.className = cls; } };
-  c.rows.forEach((r, i) => { set('sm-ls-' + i, fmt(r.s)); set('sm-lb-' + i, fmt(r.b)); });
-  set('sm-t-client', fmt(c.client)); set('sm-t-buy', fmt(c.buy)); set('sm-t-other', fmt(c.other)); set('sm-t-cost', fmt(c.cost));
-  set('sm-t-margin', fmt(c.margin), c.margin < 0 ? 'neg' : ''); set('sm-t-pct', c.client > 0 ? Math.round(c.pct * 10) / 10 + ' %' : '—');
-  const w = [];
-  if(c.noRate) w.push('Есть позиции в долларах, а курс не задан: их сумма считается как 0.');
-  if(c.noSell) w.push(`У позиций без цены продажи: ${c.noSell}. Клиент получит их бесплатно.`);
-  if(c.noBuy) w.push(`У позиций без закупки: ${c.noBuy}. Маржа завышена.`);
-  set('sm-warn', w.join(' '));
-}
-// План и факт: сколько заложено и сколько реально ушло по объекту из Тетради (расходы объекта + списания со склада).
-function smPlanFact(){
-  const box = $('#sm-pf'); if(!box) return;
-  const E = S.sm.edit, o = realObjects().find(x => x.id === E.objectId);
-  if(!o){ box.innerHTML = ''; return; }
-  const c = smCalc(E), txs = txOf(o), inc = sumT(txs, 'income'), exp = sumT(txs, 'expense');
-  const stk = S.stock.filter(r => r.kind === 'out' && r.objectId === o.id).reduce((a, r) => a + (Number(r.sum) || 0), 0);
-  const fact = exp + stk, row = (a, b, cls = '') => `<tr class="${cls}"><td>${a}</td><td>${b}</td></tr>`;
-  box.innerHTML = `<div class="card col" style="margin-top:14px"><div class="sm-tag">Только для нас · план и факт · ${esc(o.name)}</div><table class="t">
-    ${row('Клиенту по смете', fmt(c.client))}
-    ${row('Получено от клиента', fmt(inc))}
-    ${row('Осталось получить', `<span class="${c.client - inc < 0 ? 'neg' : ''}">${fmt(c.client - inc)}</span>`)}
-    ${row('Затраты по плану', fmt(c.cost))}
-    ${row('Факт: расходы объекта', fmt(exp))}
-    ${row('Факт: списано со склада', fmt(stk))}
-    ${row('Факт всего', fmt(fact), 'tot')}
-    ${row('План минус факт', `<span class="${c.cost - fact < 0 ? 'neg' : ''}">${fmt(c.cost - fact)}</span>`)}
-    ${row('Маржа по факту', `<span class="${c.client - fact < 0 ? 'neg' : ''}">${fmt(c.client - fact)}</span>`, 'tot')}
-  </table><div class="hint">Склад идёт по средней цене закупки. Минус в «План минус факт» — потратили больше плана.</div></div>`;
-}
-function smField(t){
-  const E = S.sm.edit, k = t.dataset.sm, i = Number(t.dataset.i);
-  if(k === 'firmName' || k === 'firmPhone'){ const f = smFirm(); if(k === 'firmName') f.name = t.value; else f.phone = t.value; LS.set('ar_firm', JSON.stringify(f)); return; }
-  if(!E) return;
-  if(['name', 'client', 'addr', 'terms', 'objectId'].includes(k)){ E[k] = t.value; if(k === 'objectId') smPlanFact(); return; }
-  if(k === 'rate'){ E.rate = smNum(t.value); smTotals(); return; }
-  const l = E.lines[i], c = E.costs[i];
-  if(k === 'qty' && l) l.qty = smNum(t.value);
-  else if(k === 'sell' && l) l.sell = smNum(t.value);
-  else if(k === 'buy' && l) l.buy = smNum(t.value);
-  else if(k === 'lname' && l) l.name = t.value;
-  else if(k === 'lunit' && l){ l.unit = t.value; }
-  else if(k === 'cname' && c) c.name = t.value;
-  else if(k === 'csum' && c) c.sum = smNum(t.value);
-  smTotals();
-}
-function smAddLine(v){
-  const E = S.sm.edit; if(!E || !v) return;
-  if(v === '__custom') E.lines.push({ custom: true, name: '', unit: 'шт', cur: 'uzs', buy: 0, sell: 0, qty: 0 });
-  else {
-    const p = smKind('price').find(x => x.id === v); if(!p) return;
-    E.lines.push({ pid: p.id, name: p.name, unit: p.unit, cur: p.cur || 'uzs', buy: Number(p.buy) || 0, sell: Number(p.sell) || 0, qty: 0 });
-  }
-  smEditRender();
-  const i = E.lines.length - 1, el = document.querySelector(`[data-sm="${E.lines[i].custom ? 'lname' : 'qty'}"][data-i="${i}"]`);
-  if(el) el.focus();
-}
-function smSave(){
-  const E = S.sm.edit; if(!E) return;
-  const name = String(E.name || '').replace(/\s+/g, ' ').trim();
-  if(!name){ toast('Впиши название объекта'); return; }
-  if(E.lines.some(l => l.custom && !String(l.name).trim())){ toast('У своей позиции нет названия'); return; }
-  // номер новой сметы берём в момент сохранения: если второй телефон успел создать свою, номера не совпадут
-  if(!E.id) E.no = Math.max(0, ...smKind('est').map(e => Number(e.no) || 0)) + 1;
-  const rec = JSON.parse(JSON.stringify({ kind: 'est', no: E.no || 1, name, client: E.client || '', addr: E.addr || '', objectId: E.objectId || '', rate: Number(E.rate) || 0,
-    lines: E.lines, costs: (E.costs || []).filter(c => c.name || Number(c.sum)), terms: E.terms || '', ts: E.ts || Date.now(), createdBy: E.createdBy || S.me, upd: Date.now(), editedBy: S.me }));
-  guard(() => E.id ? adapter.updateSmeta(E.id, rec) : adapter.addSmeta(rec), 'Смета № ' + rec.no + ' сохранена', () => { S.sm.edit = E; S.sm.built = false; updateSmeta(); });
-  smBack();
-}
-function smMakeObjOpen(){
-  const E = S.sm.edit; if(!E || !E.id) return;
-  S.sheet = { kind: 'sm' };
-  openSheet(`<div class="col"><div class="rowf"><h2 class="h" style="margin:0;flex:1">Объект из сметы</h2><button class="btn3" data-act="closeSheet">Закрыть</button></div>
-    <div class="hint">Создам объект «${esc(E.name)}» в Тетради со статусом «В работе» и свяжу его со сметой. Для проекта можно сразу внести аванс.</div>
-    <div class="fl"><span class="hint">Аванс, сум (необязательно)</span><input class="in" id="mo-adv" inputmode="decimal" autocomplete="off" placeholder="например 1 000 000 или 1 млн"></div>
-    <button class="btn" data-act="smMakeObjGo">Создать объект</button></div>`);
-}
-function smMakeObjGo(){
-  const E = S.sm.edit; if(!E || !E.id) return;
-  const raw = $('#mo-adv').value.trim(), adv = raw ? numOf(raw) : 0;
-  if(raw && !(adv > 0)){ toast('Аванс: число больше нуля или пусто'); return; }
-  const obj = { name: E.name, createdBy: S.me, addr: E.addr || '', area: 0, date: dayKey(Date.now()), note: (E.client ? 'Заказчик: ' + E.client + '. ' : '') + 'Смета № ' + (E.no || ''), type: 'project', partner: S.me, status: 'working', locked: false, photo: '',
-    transactions: adv > 0 ? [{ id: newId(), ts: Date.now(), desc: 'Аванс', amount: adv, type: 'income', cat: '💰 Аванс', createdBy: S.me, locked: false }] : [] };
-  const made = adapter.createObject(obj);
-  E.objectId = made.id; S.sm.built = false;
-  closeSheet();
-  guard(() => Promise.all([made.done, adapter.updateSmeta(E.id, { objectId: made.id })]), 'Объект создан и связан со сметой');
-  updateSmeta();
-}
-function smDup(){
-  const E = S.sm.edit; if(!E || !E.id) return;
-  const nos = smKind('est').map(e => Number(e.no) || 0);
-  const rec = JSON.parse(JSON.stringify({ kind: 'est', no: Math.max(0, ...nos) + 1, name: (E.name || '') + ' (копия)', client: E.client || '', addr: E.addr || '', objectId: '', rate: Number(E.rate) || 0,
-    lines: E.lines, costs: E.costs || [], terms: E.terms || '', ts: Date.now(), createdBy: S.me, upd: Date.now(), editedBy: S.me }));
-  guard(() => adapter.addSmeta(rec), 'Копия создана');
-  smBack();
-}
-function smDel(){
-  const E = S.sm.edit; if(!E || !E.id) return;
-  if(!confirm('Удалить смету «' + (E.name || '') + '»?')) return;
-  const id = E.id; smBack(); guard(() => adapter.deleteSmeta(id), 'Смета удалена');
-}
-
-// ── смета для клиента ──
-// Здесь используются только название, количество, единица, цена продажи и сумма. Закупки, затрат и маржи в документе нет.
-function smClientDoc(E, tools){
-  const c = smCalc(E), rows = c.rows.filter(r => r.q > 0), f = smFirm();
-  const date = new Date(E.ts || Date.now()).toLocaleDateString('ru-RU');
-  const terms = String(E.terms || '').split('\n').map(s => s.trim()).filter(Boolean);
-  const n2 = x => fmt2(x);
-  const css = `*{box-sizing:border-box}body{margin:0;background:#fff;color:#16202B;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-.pg{max-width:820px;margin:0 auto}.hd{background:#16202B;color:#fff;padding:22px 26px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:4px solid #C69A3B}
-.hd .f{font-size:22px;font-weight:700}.hd .ph{color:#B8C0CA;margin-top:4px}.hd .no{text-align:right}.hd .no b{display:block;font-size:20px;color:#E7C26A}.hd .no span{color:#B8C0CA}
-.bd{padding:22px 26px}h1{font-size:20px;margin:0 0 14px}.meta{background:#F3F4F6;border-radius:10px;padding:12px 16px;margin-bottom:18px}
-.meta div{display:flex;gap:14px;padding:3px 0}.meta span{color:#6B7480;min-width:96px}.meta b{font-weight:600}
-table{width:100%;border-collapse:collapse}th{background:#16202B;color:#fff;text-align:left;padding:9px 10px;font-weight:600;font-size:13px}
-td{padding:10px;border-bottom:1px solid #E5E7EB;vertical-align:top}.c{text-align:center;white-space:nowrap}.r{text-align:right;white-space:nowrap}th.c{text-align:center}th.r{text-align:right}
-tr:nth-child(even) td{background:#FAFAFB}.tot{margin-top:18px;border:2px solid #C69A3B;background:#FFF6E1;border-radius:10px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tot span{font-weight:700;letter-spacing:.03em;color:#6B4A0B}.tot b{font-size:24px;white-space:nowrap}h3{font-size:13px;color:#6B7480;text-transform:uppercase;letter-spacing:.05em;margin:22px 0 6px}
-ul{margin:0;padding-left:18px}li{margin:4px 0}.tools{position:sticky;top:0;background:#F3F4F6;padding:10px 26px;display:flex;gap:10px;border-bottom:1px solid #E5E7EB}
-.tools button{padding:9px 16px;border:0;border-radius:8px;background:#16202B;color:#fff;font-weight:600}
-@media(max-width:560px){.hd{padding:16px}.hd .f{font-size:18px}.hd .no b{font-size:16px}.bd{padding:16px 12px}th,td{padding:8px 4px;font-size:12.5px}th{font-size:11.5px}.meta div{flex-direction:column;gap:0}.tot{padding:12px}.tot b{font-size:19px}.tools{padding:10px 12px}}
-@page{margin:12mm}@media print{.tools{display:none}}`;
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Смета № ${esc(E.no || '')} — ${esc(E.name)}</title><style>${css}</style></head><body>
-${tools ? '<div class="tools"><button onclick="window.print()">Печать / сохранить в PDF</button></div>' : ''}
-<div class="pg"><div class="hd"><div><div class="f">${esc(f.name || 'Натяжные потолки')}</div>${f.phone ? `<div class="ph">${esc(f.phone)}</div>` : ''}</div><div class="no"><b>Смета № ${esc(E.no || '')}</b><span>от ${esc(date)}</span></div></div>
-<div class="bd"><h1>Расчёт стоимости</h1>
-<div class="meta"><div><span>Объект</span><b>${esc(E.name)}</b></div>${E.client ? `<div><span>Заказчик</span><b>${esc(E.client)}</b></div>` : ''}${E.addr ? `<div><span>Адрес</span><b>${esc(E.addr)}</b></div>` : ''}</div>
-<table><tr><th class="c">№</th><th>Наименование</th><th class="c">Кол-во</th><th class="c">Ед.</th><th class="r">Цена, сум</th><th class="r">Сумма, сум</th></tr>
-${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.name)}</td><td class="c">${n2(r.q)}</td><td class="c">${esc(r.unit)}</td><td class="r">${fmt(r.sellU)}</td><td class="r"><b>${fmt(r.s)}</b></td></tr>`).join('')}</table>
-<div class="tot"><span>ИТОГО К ОПЛАТЕ</span><b>${fmt(c.client)} сум</b></div>
-${terms.length ? `<h3>Условия</h3><ul>${terms.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-</div></div></body></html>`;
-}
-function smClient(){
-  const E = S.sm.edit; if(!E) return;
-  if(!smCalc(E).rows.some(r => r.q > 0)){ toast('Добавь позиции с количеством'); return; }
-  S.sheet = { kind: 'sm' };
-  openSheet(`<div class="col"><div class="rowf"><h2 class="h" style="margin:0;flex:1">Смета для клиента</h2><button class="btn3" data-act="closeSheet">Закрыть</button></div>
-    <div class="hint">Закупки, затрат и маржи в этом документе нет.</div>
-    <iframe id="sm-frame" class="sm-frame" sandbox></iframe>
-    <div class="two"><button class="btn" data-act="smOpenDoc">Открыть для печати</button><button class="btn2" data-act="smDlDoc">Скачать файл</button></div></div>`);
-  $('#sm-frame').srcdoc = smClientDoc(E, false);
-}
-function smOpenDoc(){
-  const E = S.sm.edit; if(!E) return;
-  const url = URL.createObjectURL(new Blob([smClientDoc(E, true)], { type: 'text/html' }));
-  if(!window.open(url, '_blank')) toast('Браузер не открыл окно. Нажми «Скачать файл»');
-}
-function smDlDoc(){
-  const E = S.sm.edit; if(!E) return;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([smClientDoc(E, true)], { type: 'text/html' }));
-  a.download = 'Смета ' + (E.no || '') + ' ' + String(E.name || '').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() + '.html';
-  document.body.appendChild(a); a.click(); a.remove();
-}
-
-// ── долги ──
-const smPaid = d => smKind('debtpay').filter(p => p.debtId === d.id).reduce((a, p) => a + (Number(p.amount) || 0), 0);
-const smRem = d => (Number(d.amount) || 0) - smPaid(d);
-function smDebtTotals(){
-  const ds = smKind('debt'), t = x => ds.filter(d => d.dir === x).reduce((a, d) => a + Math.max(0, smRem(d)), 0);
-  return { owed: t('owed'), owe: t('owe'), n: ds.length };
-}
-function smDebtList(){
-  const dir = S.sm.dir, T = smDebtTotals(), ds = smKind('debt').filter(d => d.dir === dir);
-  const act = ds.filter(d => smRem(d) > 0).sort((a, b) => tsNum(a.ts) - tsNum(b.ts)), done = ds.filter(d => smRem(d) <= 0);
-  const item = d => { const rem = smRem(d), paid = smPaid(d);
-    return `<button class="obj" data-act="smOpenDebt" data-id="${esc(d.id)}"><div class="ot"><span>${esc(d.who)}</span><span class="st">${rem > 0 ? fmt(rem) : 'погашен'}</span></div>
-      <div class="om">${esc(d.note || '')}${d.note ? ' · ' : ''}${dayTitle(tsNum(d.ts))}</div>
-      <div class="ob">Всего ${fmt(d.amount)}${paid ? ' · оплачено ' + fmt(paid) : ''}</div></button>`; };
-  let h = `<div class="seg" id="sm-dir" style="margin-bottom:12px"><button data-act="smDir" data-d="owed" class="${dir === 'owed' ? 'on' : ''}">Мне должны · ${fmt(T.owed)}</button><button data-act="smDir" data-d="owe" class="${dir === 'owe' ? 'on' : ''}">Я должен · ${fmt(T.owe)}</button></div>
-    <button class="btn" data-act="smNewDebt" style="margin-bottom:12px">+ Новый долг</button>`;
-  h += act.length ? act.map(item).join('') : `<div class="empty">${dir === 'owed' ? 'Вам никто не должен.' : 'Вы никому не должны.'}</div>`;
-  if(done.length) h += `<div class="lbl" style="margin:16px 0 6px">Погашенные</div>` + done.map(item).join('');
-  h += `<div class="hint" style="margin-top:12px">Долги ведутся отдельно: на кассу и прибыль они не влияют. Когда деньги реально пришли или ушли, внеси это в Тетрадь как обычно.</div>`;
-  return h;
-}
-function smDebtForm(){
-  S.sheet = { kind: 'sm' };
-  const owed = S.sm.dir === 'owed';
-  openSheet(`<div class="col"><div class="rowf"><h2 class="h" style="margin:0;flex:1">${owed ? 'Мне должны' : 'Я должен'}</h2><button class="btn3" data-act="closeSheet">Закрыть</button></div>
-    <div class="fl"><span class="hint">${owed ? 'Кто должен (клиент, объект)' : 'Кому должен (поставщик, человек)'}</span><input class="in" id="sd-who" autocomplete="off"></div>
-    <div class="fl"><span class="hint">Сумма, сум</span><input class="in" id="sd-amt" inputmode="decimal" autocomplete="off" placeholder="например 2 500 000 или 2,5 млн"></div>
-    <div class="fl"><span class="hint">За что (необязательно)</span><input class="in" id="sd-note" autocomplete="off" placeholder="например: остаток по объекту на Чиланзаре"></div>
-    <div class="fl"><span class="hint">Дата</span><input class="in" id="sd-date" type="date" value="${todayStr()}"></div>
-    <button class="btn" data-act="smDebtSave">Записать</button></div>`);
-}
-function smDebtSave(){
-  const who = $('#sd-who').value.replace(/\s+/g, ' ').trim(), amt = numOf($('#sd-amt').value), ts = dateTs($('#sd-date').value);
-  if(!who){ toast('Впиши, кто или кому'); return; }
-  if(isNaN(amt) || amt <= 0){ toast('Сумма: число больше нуля'); return; }
-  if(isNaN(ts)){ toast('Выбери дату'); return; }
-  const rec = { kind: 'debt', dir: S.sm.dir, who, amount: amt, note: $('#sd-note').value.trim(), ts, createdBy: S.me };
-  guard(() => adapter.addSmeta(rec), 'Долг записан'); closeSheet();
-}
-function smDebtOpen(id){ if(!smKind('debt').some(x => x.id === id)) return; S.sheet = { kind: 'sm', debt: id }; smDebtSheet(); }
-function smDebtSheet(){
-  const d = smKind('debt').find(x => x.id === (S.sheet && S.sheet.debt)); if(!d){ closeSheet(); return; }
-  const ps = smKind('debtpay').filter(p => p.debtId === d.id).sort((a, b) => tsNum(a.ts) - tsNum(b.ts)), rem = smRem(d);
-  openSheet(`<div class="col"><div class="rowf"><h2 class="h" style="margin:0;flex:1">${esc(d.who)}</h2><button class="btn3" data-act="closeSheet">Закрыть</button></div>
-    <div class="hint">${d.dir === 'owed' ? 'Мне должны' : 'Я должен'} · ${dayTitle(tsNum(d.ts))}${d.note ? ' · ' + esc(d.note) : ''}</div>
-    <table class="t"><tr><td>Сумма долга</td><td>${fmt(d.amount)}</td></tr>
-      ${ps.map(p => `<tr><td>Платёж ${dayTitle(tsNum(p.ts))} <button class="link-del" data-act="smPayDel" data-id="${esc(p.id)}">удалить</button></td><td>−${fmt(p.amount)}</td></tr>`).join('')}
-      <tr class="tot"><td>Остаток</td><td>${fmt(Math.max(0, rem))}</td></tr></table>
-    ${rem > 0 ? `<div class="two"><div class="fl"><span class="hint">Платёж, сум</span><input class="in" id="sd-pay" inputmode="decimal" autocomplete="off" placeholder="${fmt(rem)}"></div>
-      <div class="fl"><span class="hint">Дата</span><input class="in" id="sd-pdate" type="date" value="${todayStr()}"></div></div>
-      <button class="btn" data-act="smDebtPay">Внести платёж</button>` : '<div class="hint">Долг погашен.</div>'}
-    <button class="btn3" data-act="smDebtDel" style="color:var(--red)">Удалить долг</button></div>`);
-}
-function smDebtPay(){
-  const d = smKind('debt').find(x => x.id === S.sheet.debt); if(!d) return;
-  const rem = smRem(d), raw = $('#sd-pay').value.trim(), amt = raw ? numOf(raw) : rem, ts = dateTs($('#sd-pdate').value);
-  if(isNaN(amt) || amt <= 0){ toast('Сумма: число больше нуля'); return; }
-  if(amt > rem + 0.5){ toast('Платёж больше остатка долга: ' + fmt(rem)); return; }
-  if(isNaN(ts)){ toast('Выбери дату'); return; }
-  guard(() => adapter.addSmeta({ kind: 'debtpay', debtId: d.id, amount: amt, ts, createdBy: S.me }), 'Платёж внесён');
-}
-function smDebtDel(){
-  const d = smKind('debt').find(x => x.id === S.sheet.debt); if(!d) return;
-  if(!confirm('Удалить долг «' + d.who + '» вместе с платежами?')) return;
-  const ids = smKind('debtpay').filter(p => p.debtId === d.id).map(p => p.id);
-  guard(() => Promise.all([adapter.deleteSmeta(d.id), ...ids.map(i => adapter.deleteSmeta(i))]), 'Долг удалён'); closeSheet();
-}
-// Карточка «Долги» в «Итогах»
-function smDebtSummary(){
-  const T = smDebtTotals(); if(!T.n) return '';
-  return `<div class="lbl" style="margin:14px 0 6px">Долги</div><div class="card"><table class="t">
-    <tr><td>Мне должны</td><td>${fmt(T.owed)}</td></tr><tr><td>Я должен</td><td>${negFmt(T.owe)}</td></tr></table>
-    <div class="hint" style="margin-top:8px">Ведутся отдельно, в кассу и прибыль выше не входят.</div></div>`;
-}
-
-// ── экран «Смета» ──
-function updateSmeta(){
+// экран «Прайс»
+function updateSmeta(force){
   const root = $('#tab-smeta'); if(!root) return;
-  $$('#sm-view button').forEach(b => b.classList.toggle('on', b.dataset.v === S.sm.view));
-  const er = $('#sm-err'); er.hidden = !S.smetaErr; er.textContent = S.smetaErr ? 'Смета не загрузилась: ' + S.smetaErr + ' В правилах Firebase нужно открыть раздел «smeta»: на нём сметы, прайс, долги, обмен и сверка кошельков.' : '';
-  if(S.sm.view === 'est' && S.sm.edit){ if(!S.sm.built) smEditRender(); else smPlanFact(); }
-  else {
-    const html = S.sm.view === 'price' ? smPriceList() : S.sm.view === 'debt' ? smDebtList() : smEstList();
-    // список не перерисовываем зря: иначе обновление из базы сбило бы поле, в которое сейчас пишут
-    const typing = document.activeElement && $('#sm-body').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && S.sm.last.view === S.sm.view;
-    if(!typing && (S.sm.last.body !== html || S.sm.last.view !== S.sm.view)){ $('#sm-body').innerHTML = html; S.sm.last = { body: html, view: S.sm.view }; }
-  }
-  // окно долга перерисовываем, только если данные изменились и пользователь в нём ничего не печатает
-  if(S.sheet && S.sheet.kind === 'sm' && S.sheet.debt && !$('#sheet').hidden){
-    const ae = document.activeElement, busy = ae && $('#sheet-box').contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName);
-    const d = smKind('debt').find(x => x.id === S.sheet.debt), sig = d ? JSON.stringify([d, smKind('debtpay').filter(p => p.debtId === d.id)]) : '';
-    if(!busy && S.sheet.sig !== sig){ smDebtSheet(); S.sheet.sig = sig; }
-  }
+  const er = $('#sm-err'); er.hidden = !S.stockErr; er.textContent = S.stockErr ? 'Прайс не загрузился: ' + S.stockErr : '';
+  const html = prListHtml();
+  const typing = document.activeElement && $('#sm-body').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+  if((force || !typing) && $('#sm-body').dataset.h !== html){ $('#sm-body').innerHTML = html; $('#sm-body').dataset.h = html; }
+  prCalcTotals();
 }
 Object.assign(ACT, {
-  smView: el => { S.sm.view = el.dataset.v; S.sm.built = false; S.sm.last = { body: '' }; updateSmeta(); },
-  smNewEst, smOpenEst: el => smOpenEst(el.dataset.id), smBack, smSave, smDel, smDup, smMakeObj: smMakeObjOpen, smMakeObjGo, smClient, smOpenDoc, smDlDoc,
-  smDelLine: el => { S.sm.edit.lines.splice(Number(el.dataset.i), 1); smEditRender(); },
-  smAddCost: () => { S.sm.edit.costs.push({ name: '', sum: 0 }); smEditRender(); const i = S.sm.edit.costs.length - 1, x = document.querySelector(`[data-sm="cname"][data-i="${i}"]`); if(x) x.focus(); },
-  smDelCost: el => { S.sm.edit.costs.splice(Number(el.dataset.i), 1); smEditRender(); },
-  smNewPrice: () => smPriceForm(''), smOpenPrice: el => smPriceForm(el.dataset.id), smPriceSave, smPriceDel, smSeed,
-  smPriceCur: el => { S.sm.pf.cur = el.dataset.c; smPriceCurUi(); },
-  smDir: el => { S.sm.dir = el.dataset.d; S.sm.last = { body: '' }; updateSmeta(); },
-  smNewDebt: smDebtForm, smDebtSave, smOpenDebt: el => smDebtOpen(el.dataset.id), smDebtPay, smDebtDel,
-  smPayDel: el => { if(confirm('Удалить платёж?')) guard(() => adapter.deleteSmeta(el.dataset.id), 'Платёж удалён'); }
+  prNew: () => prForm(''), prOpen: el => prForm(el.dataset.id), prSave, prDel, prSeed,
+  prCur: el => { S.pr.cur = el.dataset.c; prCurUi(); },
+  pcDel: el => { S.pc.lines.splice(Number(el.dataset.i), 1); updateSmeta(true); },
+  pcClear: () => { S.pc.lines = []; updateSmeta(true); }
 });
-document.addEventListener('input', e => { const t = e.target; if(t && t.dataset && t.dataset.sm) smField(t); if(t && (t.id === 'sp-buy' || t.id === 'sp-sell')) smPriceCurUi(); });
+document.addEventListener('input', e => { const t = e.target; if(t && t.dataset && t.dataset.pc !== undefined){ const l = S.pc.lines[Number(t.dataset.pc)]; if(l) l.qty = prNum(t.value); prCalcTotals(); } });
 document.addEventListener('change', e => {
-  const t = e.target; if(!t || !t.dataset) return;
-  if(t.dataset.sm && t.tagName === 'SELECT') smField(t);
-  if(t.id === 'sm-add'){ const v = t.value; t.value = ''; smAddLine(v); }
+  const t = e.target; if(!t || t.id !== 'pc-add' || !t.value) return;
+  S.pc.lines.push({ id: t.value, qty: 0 }); updateSmeta(true);
+  const inp = document.querySelector(`[data-pc="${S.pc.lines.length - 1}"]`); if(inp) inp.focus();
 });
-// </smeta>
+// </price>
 
 // ───────────── запуск ─────────────
 (async function boot(){

@@ -96,11 +96,12 @@ function stockModel(list: Row[], endTs = Infinity) {
   const m = new Map<string, any>();
   for (const r of xs) {
     const k = matKey(r.material); if (!k) continue;
-    const e = m.get(k) || { key: k, name: r.material, unit: r.unit || "", in_qty: 0, in_sum: 0, out_qty: 0, out_sum: 0, last_purchase: null, min: null };
+    const e = m.get(k) || { key: k, name: r.material, unit: r.unit || "", in_qty: 0, in_sum: 0, out_qty: 0, out_sum: 0, last_purchase: null, min: null, price_list: null };
     e.name = r.material; if (r.unit) e.unit = r.unit;
     if (r.kind === "in") { e.in_qty += num(r.qty); e.in_sum += num(r.sum); e.last_purchase = { date: dayStr(tsNum(r.ts)), qty: num(r.qty), price: num(r.price), usd: r.usd ?? null, rate: r.rate ?? null }; }
     else if (r.kind === "out") { e.out_qty += num(r.qty); e.out_sum += num(r.sum); }
     else if (r.kind === "min") e.min = num(r.min) > 0 ? num(r.min) : null;
+    else if (r.kind === "price") e.price_list = { price: num(r.buy), currency: r.cur === "usd" ? "USD" : "UZS", group: r.group || "" };
     m.set(k, e);
   }
   return [...m.values()].map((e) => {
@@ -170,7 +171,7 @@ async function propose(d: Deps, ctx: Ctx, summary: string, ops: Row[], message?:
 export type Ctx = { tokenId: string | null };
 const DESCRIBE = `АР · Тетрадь — общая касса и объекты бизнеса натяжных потолков двух партнёров: Азиз (aziz, А) и Редван (redvan, Р). Все суммы в сумах (UZS); если запись сделана в долларах, у неё есть usd и rate (сум за $1), а amount уже пересчитан.
 Касса (cashbox), виды записей kind: overhead = общий расход, draw = «забрал себе» (партнёр взял деньги), contribution = «вложил» (партнёр вложил свои деньги в кассу).
-Объекты: проект (project) или замер (measure); у объекта есть движения: income = приход от клиента, expense = расход по объекту.
+Объекты: проект (project) или замер (measure), у объекта может быть заказчик (client, client_phone); у объекта есть движения: income = приход от клиента, expense = расход по объекту.
 Формулы: прибыль = приход клиентов − расходы по объектам − общие расходы. Остаток в кассе = приход клиентов + вложения − расходы по объектам − общие расходы − взято себе. К получению партнёру = половина прибыли + его вложения − то, что он взял.
 Вложение возвращается первым: когда партнёр берёт деньги, сначала гасится его вложение, остальное идёт из доли прибыли.
 «Из своих» (from_own_pocket): расход, оплаченный партнёром своими деньгами, записан парой: вложение + расход с общим pair_id. На остаток кассы пара не влияет, а партнёру засчитывается вложение.
@@ -265,7 +266,7 @@ const HANDLERS: Handlers = {
     if (a.search) xs = xs.filter((o) => String(o.name || "").toLowerCase().includes(String(a.search).toLowerCase()));
     return xs.map((o) => {
       const tx = txOf(o), inc = sumBy(tx, (x) => x.type === "income"), exp = sumBy(tx, (x) => x.type === "expense");
-      return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), address: o.addr || "", income: r2(inc), expenses: r2(exp), result: r2(inc - exp), locked: !!o.locked };
+      return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), client: o.client || "", client_phone: o.phone || "", address: o.addr || "", income: r2(inc), expenses: r2(exp), result: r2(inc - exp), locked: !!o.locked };
     });
   },
 
@@ -274,7 +275,7 @@ const HANDLERS: Handlers = {
     const o = objects.find((x) => x.id === String(a.id));
     if (!o) throw new Error("объект не найден");
     const tx = txOf(o);
-    return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), address: o.addr || "", area: o.area || 0, date: o.date || "", note: o.note || "", locked: !!o.locked,
+    return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), client: o.client || "", client_phone: o.phone || "", address: o.addr || "", area: o.area || 0, date: o.date || "", note: o.note || "", locked: !!o.locked,
       income: r2(sumBy(tx, (x) => x.type === "income")), expenses: r2(sumBy(tx, (x) => x.type === "expense")),
       records: tx.filter((x) => x.type !== "info").map((x) => txItem(o, x)), notes: tx.filter((x) => x.type === "info").map((x) => x.desc) };
   },
@@ -362,6 +363,7 @@ const HANDLERS: Handlers = {
     const list = await loadStock(d), mats = stockModel(list);
     const q = matKey(a.search), limit = Math.min(Math.max(num(a.limit) || 30, 1), 200);
     const shown = q ? mats.filter((x) => x.key.includes(q)) : mats;
+    // price_list: закупочная цена из прайса (по ней покупаем материал); in_qty/out_qty: факт склада
     const moves = list.filter((r) => (r.kind === "in" || r.kind === "out") && tsNum(r.ts) && (!q || matKey(r.material).includes(q))).sort((x, y) => tsNum(y.ts) - tsNum(x.ts)).slice(0, limit)
       .map((r) => ({ key: "s:" + r.id, date: dayStr(tsNum(r.ts)), kind: r.kind === "in" ? "приход" : "списание", material: r.material, unit: r.unit, qty: num(r.qty), price: r2(num(r.price)), usd: r.usd ?? null, rate: r.rate ?? null, sum: num(r.sum), partner: r.partner ? partnerOf(r.partner) : null, object: r.objectName ?? null, entered_by: r.createdBy ?? null }));
     return { currency: "UZS", stock_value: shown.reduce((s2, x) => s2 + x.value, 0), materials: shown.map(({ key: _k, ...x }) => x), recent_moves: moves };
@@ -682,7 +684,7 @@ const pushBody = (title: string, body: string, tag: string) => JSON.stringify({ 
 const REMIND = "Сегодня ещё ничего не внесено. Запиши расходы и приходы, пока помнишь.";
 function activeBetween(objects: Row[], cashbox: Row[], stock: Row[], t0: number, t1: number) {
   const inR = (x: any) => { const t = tsNum(x); return t >= t0 && t < t1; };
-  return cashbox.some((c) => inR(c.ts)) || stock.some((r) => r.kind !== "min" && inR(r.ts))
+  return cashbox.some((c) => inR(c.ts)) || stock.some((r) => (r.kind === "in" || r.kind === "out") && inR(r.ts))
     || objects.some((o) => (Array.isArray(o.transactions) ? o.transactions : []).some((t: any) => inR(t.ts)));
 }
 // Раз в 15 минут вызывается по расписанию. Если подошло время и за сегодня нет записей, шлёт напоминание.
