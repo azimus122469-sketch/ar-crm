@@ -136,13 +136,13 @@ function walletAmount(rec: Row, id: string, rate: number) {
   if (walletUsd(id)) { const u = num(rec.usd); if (u > 0) return u; const r = num(rec.rate) || rate; return r > 0 ? num(rec.amount) / r : 0; }
   return num(rec.amount);
 }
-export function walletBalances(data: { objects: Row[]; cashbox: Row[] }, smeta: Row[], rate = 0) {
-  const st = (smeta.find((r) => r.kind === "wstart") || {}).starts || {};
+export function walletBalances(data: { objects: Row[]; cashbox: Row[] }, extra: Row[], rate = 0) {
+  const st = (extra.filter((r) => r.kind === "wstart").sort((a, b) => tsNum(b.ts) - tsNum(a.ts))[0] || {}).starts || {};
   const b: Record<string, number> = {};
   WALLET_IDS.forEach((id) => { b[id] = num(st[id]); });
   data.cashbox.forEach((c) => { const id = walletId(c.wallet); b[id] += (c.type === "contribution" ? 1 : -1) * walletAmount(c, id, rate); });
   data.objects.forEach((o) => txOf(o).forEach((t: Row) => { if (t.type === "info") return; const id = walletId(t.wallet); b[id] += (t.type === "income" ? 1 : -1) * walletAmount(t, id, rate); }));
-  smeta.filter((r) => r.kind === "exch").forEach((x) => { b[walletId(x.from)] -= num(x.give); b[walletId(x.to)] += num(x.get); });
+  extra.filter((r) => r.kind === "exch").forEach((x) => { b[walletId(x.from)] -= num(x.give); b[walletId(x.to)] += num(x.get); });
   WALLET_IDS.forEach((id) => { b[id] = walletUsd(id) ? r2(b[id]) : Math.round(b[id]); });
   return b;
 }
@@ -232,8 +232,8 @@ const HANDLERS: Handlers = {
 
   async get_overview(_a, _c, d) {
     const data = await loadAll(d), m = calc(data);
-    let smeta: Row[] = [], smetaOk = true;
-    try { smeta = (await d.loadCollection("smeta")) || []; } catch { smetaOk = false; }
+    let stockRows: Row[] = [], stockOk = true;
+    try { stockRows = (await d.loadCollection("stock")) || []; } catch { stockOk = false; } // обмен (exch) и старт кошельков (wstart) лежат в stock
     const pend = await d.store.select("ar_actions", { status: "pending" });
     const by: Record<string, number> = {};
     data.objects.forEach((o) => { by[o.status] = (by[o.status] || 0) + 1; });
@@ -241,8 +241,8 @@ const HANDLERS: Handlers = {
       currency: "UZS", cash_left: r2(m.left), clients_income: r2(m.clients), object_expenses: r2(m.objExp), overhead_expenses: r2(m.overhead),
       contributions: r2(m.contrib), withdrawals: r2(m.draws), profit: r2(m.profit),
       partners: { aziz: partnerStats("aziz", m), redvan: partnerStats("redvan", m) }, objects_by_status: by, objects_count: data.objects.length, pending_proposals: pend.length,
-      wallets: walletBalances(data, smeta),
-      wallets_note: smetaOk ? "Остатки по кошелькам: cash_uzs наличка сум, card_uzs карта сум, cash_usd наличка $, card_usd карта $ (доллары в долларах)." : "Раздел smeta не прочитался (правила базы): остатки кошельков без стартовых сумм и обменов, могут быть неточными.",
+      wallets: walletBalances(data, stockRows),
+      wallets_note: stockOk ? "Остатки по кошелькам: cash_uzs наличка сум, card_uzs карта сум, cash_usd наличка $, card_usd карта $ (доллары в долларах)." : "Раздел stock не прочитался: остатки кошельков без стартовых сумм и обменов, могут быть неточными.",
     };
   },
 

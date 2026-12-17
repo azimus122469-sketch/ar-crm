@@ -698,7 +698,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.21</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.22</div>
       </div>
     </section>
   </main>
@@ -920,18 +920,12 @@ async function liveAdapter(){
         unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, 'stock'), fs.orderBy('ts', 'desc')),
           snap => { const a = []; snap.forEach(d => a.push({ id: d.id, ...d.data() })); on.stock(a, ''); },
           err => { console.error('stock', err); on.stock(null, diagnose(err)); }));
-        unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, 'smeta'), fs.orderBy('ts', 'desc')),
-          snap => { const a = []; snap.forEach(d => a.push({ id: d.id, ...d.data() })); on.smeta(a, ''); },
-          err => { console.error('smeta', err); on.smeta(null, diagnose(err)); }));
       };
       this.reauth = start;
       return start();
     },
     addStock: rec => fs.addDoc(fs.collection(db, 'stock'), { ...rec, createdAt: fs.serverTimestamp() }),
     deleteStock: id => fs.deleteDoc(fs.doc(db, 'stock', id)),
-    addSmeta: rec => fs.addDoc(fs.collection(db, 'smeta'), { ...rec, createdAt: fs.serverTimestamp() }).then(r => r.id),
-    updateSmeta: (id, patch) => fs.updateDoc(fs.doc(db, 'smeta', id), patch),
-    deleteSmeta: id => fs.deleteDoc(fs.doc(db, 'smeta', id)),
     addCash: rec => fs.addDoc(fs.collection(db, 'cashbox'), { ...rec, createdAt: fs.serverTimestamp() }),
     deleteCash: id => fs.deleteDoc(fs.doc(db, 'cashbox', id)),
     updateCash: (id, patch) => fs.updateDoc(fs.doc(db, 'cashbox', id), patch),
@@ -953,7 +947,7 @@ async function liveAdapter(){
 function offlineAdapter(e){
   const fail = () => Promise.reject(new Error('нет связи с базой'));
   return { mode: 'live', subscribe(on){ on.conn('err', 'Не удалось загрузить базу. Проверь интернет и открой приложение заново.'); },
-    addCash: fail, addStock: fail, addSmeta: fail, updateSmeta: fail, deleteSmeta: fail, deleteStock: fail, deleteCash: fail, updateCash: fail, editTx: fail, addObject: fail, addTx: fail, removeTx: fail, setStatus: fail, updateObject: fail, updateStock: fail, createObject: () => ({ id: '', done: fail() }) };
+    addCash: fail, addStock: fail, deleteStock: fail, deleteCash: fail, updateCash: fail, editTx: fail, addObject: fail, addTx: fail, removeTx: fail, setStatus: fail, updateObject: fail, updateStock: fail, createObject: () => ({ id: '', done: fail() }) };
 }
 // Демо: всё в памяти, в базу ничего не пишется
 function demoAdapter(){
@@ -994,32 +988,14 @@ function demoAdapter(){
     { id: 'k8', kind: 'price', material: 'Багет', group: 'Профиль и багет', unit: 'м', cur: 'uzs', buy: 3300, ts: now - 9 * D, createdBy: 'aziz' },
     { id: 'k9', kind: 'price', material: 'Вставка чёрная', group: 'Профиль и багет', unit: 'м', cur: 'usd', buy: 0.65, ts: now - 9 * D, createdBy: 'aziz' }
   ];
-  // Смета (демо): цифры условные, только чтобы посмотреть, как это выглядит
-  let smeta = [
-    { id: 'p1', kind: 'price', name: 'Полотно и монтаж (демо)', group: 'Полотно', unit: 'м²', cur: 'uzs', buy: 45000, sell: 110000, ts: now - 9 * D },
-    { id: 'p2', kind: 'price', name: 'Парящий (демо)', group: 'Багет и профили', unit: 'пог.м', cur: 'uzs', buy: 38000, sell: 80000, ts: now - 9 * D + 1 },
-    { id: 'p3', kind: 'price', name: 'Спот (демо)', group: 'Свет', unit: 'шт', cur: 'uzs', buy: 12000, sell: 30000, ts: now - 9 * D + 2 },
-    { id: 'p4', kind: 'price', name: 'Профиль в долларах (демо)', group: 'Багет и профили', unit: 'пог.м', cur: 'usd', buy: 2, sell: 5, ts: now - 9 * D + 3 },
-    { id: 'e1', kind: 'est', no: 1, name: 'Квартира, Чиланзар (демо)', client: 'Иванов', addr: 'ул. Пример, 12', objectId: 'o1', rate: 12000, terms: 'Цена действительна 7 дней.', ts: now - 3 * D,
-      lines: [ { pid: 'p1', name: 'Полотно и монтаж (демо)', unit: 'м²', cur: 'uzs', buy: 45000, sell: 110000, qty: 24 },
-               { pid: 'p2', name: 'Парящий (демо)', unit: 'пог.м', cur: 'uzs', buy: 38000, sell: 80000, qty: 20 },
-               { pid: 'p3', name: 'Спот (демо)', unit: 'шт', cur: 'uzs', buy: 12000, sell: 30000, qty: 8 } ],
-      costs: [ { name: 'Транспорт', sum: 60000 } ] },
-    { id: 'd1', kind: 'debt', dir: 'owed', who: 'Петров (демо)', amount: 1500000, note: 'остаток по старому объекту', ts: now - 40 * D },
-    { id: 'd2', kind: 'debt', dir: 'owe', who: 'Поставщик профиля (демо)', amount: 2000000, note: 'за материал', ts: now - 20 * D },
-    { id: 'd3', kind: 'debtpay', debtId: 'd2', amount: 500000, ts: now - 10 * D }
-  ];
   let sub = null;
-  const emit = () => { if(!sub) return; sub.objects(JSON.parse(JSON.stringify(objects))); sub.cash(JSON.parse(JSON.stringify(cash))); if(sub.stock) sub.stock(JSON.parse(JSON.stringify(stock)), ''); if(sub.smeta) sub.smeta(JSON.parse(JSON.stringify(smeta)), ''); };
+  const emit = () => { if(!sub) return; sub.objects(JSON.parse(JSON.stringify(objects))); sub.cash(JSON.parse(JSON.stringify(cash))); if(sub.stock) sub.stock(JSON.parse(JSON.stringify(stock)), ''); };
   const ok = () => { emit(); return Promise.resolve(); };
   return {
     mode: 'demo',
     subscribe(on){ sub = on; on.conn('demo'); emit(); },
     addStock(rec){ stock.unshift({ id: uid(), ...rec }); stock.sort((a, b) => b.ts - a.ts); return ok(); },
     deleteStock(id){ stock = stock.filter(r => r.id !== id); return ok(); },
-    addSmeta(rec){ const id = uid(); smeta.unshift({ id, ...rec }); emit(); return Promise.resolve(id); },
-    updateSmeta(id, patch){ const r = smeta.find(x => x.id === id); if(r) Object.assign(r, patch); return ok(); },
-    deleteSmeta(id){ smeta = smeta.filter(r => r.id !== id); return ok(); },
     addCash(rec){ cash.unshift({ id: uid(), ...rec }); cash.sort((a, b) => b.ts - a.ts); return ok(); },
     deleteCash(id){ cash = cash.filter(c => c.id !== id); return ok(); },
     updateCash(id, patch){ const c = cash.find(x => x.id === id); if(c) Object.assign(c, patch); return ok(); },
@@ -1096,8 +1072,8 @@ function pickTs(v){
 const BACK_MSG = 'Дата: не раньше чем 10 дней назад';
 // ───────────── кошельки и обмен ─────────────
 // Каждая запись кассы и объекта может иметь поле wallet: cash_uzs, card_uzs, cash_usd, card_usd. Нет поля: «наличка сум».
-// Обмен хранится в коллекции smeta (kind: exch): сколько отдали из одного кошелька и сколько получили в другой.
-// Стартовые остатки кошельков тоже в smeta (kind: wstart). Общий остаток в кассе (в сумах) от кошельков не зависит.
+// Обмен хранится в коллекции stock (kind: exch): сколько отдали из одного кошелька и сколько получили в другой.
+// Стартовые остатки кошельков тоже в stock (kind: wstart). Общий остаток в кассе (в сумах) от кошельков не зависит.
 const WALLETS = [
   { id: 'cash_uzs', name: 'Наличка, сум', short: 'Нал сум', cur: 'UZS' },
   { id: 'card_uzs', name: 'Карта, сум', short: 'Карта сум', cur: 'UZS' },
@@ -1112,13 +1088,15 @@ function wAmount(rec, w){
   if(w.cur === 'USD'){ const u = Number(rec.usd) || 0; if(u > 0) return u; const r = Number(rec.rate) || S.rate || 0; return r > 0 ? (Number(rec.amount) || 0) / r : 0; }
   return Number(rec.amount) || 0;
 }
-const wStarts = () => (S.smeta.filter(r => r.kind === 'wstart')[0] || {}).starts || {};
+// Обмен (kind: exch) и стартовые остатки кошельков (kind: wstart) хранятся в коллекции stock: она в базе открыта.
+const wStartRec = () => S.stock.filter(r => r.kind === 'wstart').sort((a, b) => tsNum(b.ts) - tsNum(a.ts))[0];
+const wStarts = () => (wStartRec() || {}).starts || {};
 function walletBalances(){
   const st = wStarts(), b = {};
   WALLETS.forEach(w => { b[w.id] = Number(st[w.id]) || 0; });
   S.cashbox.forEach(c => { const w = walletById(c.wallet); b[w.id] += (c.type === 'contribution' ? 1 : -1) * wAmount(c, w); });
   realObjects().forEach(o => txOf(o).forEach(t => { if(t.type === 'info') return; const w = walletById(t.wallet); b[w.id] += (t.type === 'income' ? 1 : -1) * wAmount(t, w); }));
-  S.smeta.filter(r => r.kind === 'exch').forEach(x => { b[walletById(x.from).id] -= Number(x.give) || 0; b[walletById(x.to).id] += Number(x.get) || 0; });
+  exchList().forEach(x => { b[walletById(x.from).id] -= Number(x.give) || 0; b[walletById(x.to).id] += Number(x.get) || 0; });
   return b;
 }
 // Потрачено за месяц: наличкой и с карты, в сумах (расходы объектов и общие расходы)
@@ -1129,7 +1107,7 @@ function spendSplit(ym){
   realObjects().forEach(o => txOf(o).forEach(t => { if(t.type === 'expense' && Number(t.ts)) add(t, Number(t.ts)); }));
   return out;
 }
-const exchList = () => S.smeta.filter(r => r.kind === 'exch');
+const exchList = () => S.stock.filter(r => r.kind === 'exch');
 const exchRate = x => { const a = walletById(x.from), b = walletById(x.to); if(a.cur === b.cur || !(x.give > 0) || !(x.get > 0)) return 0; return a.cur === 'USD' ? x.get / x.give : x.give / x.get; };
 // Средний курс, по которому покупали доллары за сумы
 function avgUsdCost(){
@@ -1147,7 +1125,7 @@ function updateWallets(){
   const el = $('#wallets'); if(!el) return;
   if(!S.cashbox.length && !realObjects().length && !exchList().length){ el.hidden = true; return; }
   el.hidden = false;
-  const b = walletBalances(), rate = Number(S.rate) || 0, hasStart = S.smeta.some(r => r.kind === 'wstart');
+  const b = walletBalances(), rate = Number(S.rate) || 0, hasStart = !!wStartRec();
   const usdBal = b.cash_usd + b.card_usd, total = b.cash_uzs + b.card_uzs + usdBal * rate;
   const sp = spendSplit(ymOf(Date.now())), ex = exchList(), avg = avgUsdCost();
   const fxAll = ex.reduce((a, x) => { const d = exchFx(x); return d === null ? a : a + d; }, 0), fxN = ex.filter(x => exchFx(x) !== null).length;
@@ -1156,9 +1134,9 @@ function updateWallets(){
     <div class="wl">Всего ≈ <b>${usdBal && !rate ? 'нужен курс доллара' : fmt(total) + ' сум'}</b>${usdBal && rate ? ' (доллар по ' + fmt(rate) + ')' : ''}</div>
     <div class="wl">За этот месяц потрачено: наличкой <b>${fmt(sp.cash)}</b> · с карты <b>${fmt(sp.card)}</b></div>
     ${ex.length ? `<div class="wl">${avg ? 'Средний курс покупки $: <b>' + fmt(avg) + '</b>' : ''}${fxN ? (avg ? ' · ' : '') + 'курсовая разница: <b>' + fxTxt(fxAll) + ' сум</b>' : ''}</div>` : ''}
-    ${S.smetaErr ? '<div class="wl warn">Обмен и сверка сейчас не сохранятся: база закрыла раздел «smeta». Его нужно открыть в правилах Firebase.</div>' : hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
+    ${S.stockErr ? '<div class="wl warn">Обмен и сверка сейчас не сохранятся: база не открыла раздел склада. ' + esc(S.stockErr) + '</div>' : hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
     ${S.wf ? `<div class="wl">Показаны записи: <b>${walletById(S.wf).name}</b> <button class="btn3" data-act="wfilter" data-w="${S.wf}" style="padding:0 0 0 6px">Сбросить</button></div>` : ''}
-    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen"${S.smetaErr ? ' disabled' : ''}>Обмен</button><button class="btn2" data-act="rcOpen"${S.smetaErr ? ' disabled' : ''}>Сверка</button></div>`;
+    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen"${S.stockErr ? ' disabled' : ''}>Обмен</button><button class="btn2" data-act="rcOpen"${S.stockErr ? ' disabled' : ''}>Сверка</button></div>`;
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
 // — сверка: впиши реальные остатки, приложение подберёт стартовые —
@@ -1178,9 +1156,9 @@ function saveRecon(){
     const flows = b[w.id] - (Number(old[w.id]) || 0);
     starts[w.id] = Math.round((real - flows) * 100) / 100;
   }
-  const cur = S.smeta.filter(r => r.kind === 'wstart')[0];
+  const cur = wStartRec();
   closeSheet();
-  guard(() => cur ? adapter.updateSmeta(cur.id, { starts, ts: Date.now(), editedBy: S.me }) : adapter.addSmeta({ kind: 'wstart', starts, ts: Date.now(), createdBy: S.me }), 'Остатки сохранены');
+  guard(() => cur ? adapter.updateStock(cur.id, { starts, ts: Date.now(), editedBy: S.me }) : adapter.addStock({ kind: 'wstart', starts, ts: Date.now(), createdBy: S.me }), 'Остатки сохранены');
 }
 // — обмен и перевод между кошельками —
 function openExch(id){
@@ -1243,12 +1221,12 @@ function saveExch(){
     ts: old && dayKey(tsNum(old.ts)) === E.date ? tsNum(old.ts) : ts, createdBy: old ? (old.createdBy || S.me) : S.me, ...(old ? { editedBy: S.me, editedTs: Date.now() } : {}) };
   if(wt.cur === 'USD' && wf.cur === 'UZS'){ S.rate = Number(S.rate) || Math.round(give / get); }
   closeSheet(); S.ex = null;
-  guard(() => E.id ? adapter.updateSmeta(E.id, rec) : adapter.addSmeta(rec), 'Обмен записан');
+  guard(() => E.id ? adapter.updateStock(E.id, rec) : adapter.addStock(rec), 'Обмен записан');
 }
 function delExch(){
   const id = S.ex && S.ex.id; if(!id) return;
   if(!confirm('Удалить обмен? Остатки кошельков пересчитаются.')) return;
-  closeSheet(); S.ex = null; guard(() => adapter.deleteSmeta(id), 'Удалено');
+  closeSheet(); S.ex = null; guard(() => adapter.deleteStock(id), 'Удалено');
 }
 
 // Единая лента: записи кассы и движения по объектам
@@ -1852,7 +1830,7 @@ function delItem(key){
   const msg = stRecs.length ? 'Удалить «' + it.desc + '» и запись прихода на складе?' : group.length > 1 ? 'Удалить «' + it.desc + '» вместе со связанной записью (вложение и расход «из своих»)?' : 'Удалить запись «' + it.desc + '»? Остаток и доли пересчитаются.';
   if(!confirm(msg)) return;
   S.openRow = null;
-  guard(() => Promise.all([...group.map(g => g.src === 'cash' ? adapter.deleteCash(g.id) : g.src === 'exch' ? adapter.deleteSmeta(g.id) : adapter.removeTx(g.oid, g.rec)), ...stRecs.map(r => adapter.deleteStock(r.id))]), 'Удалено');
+  guard(() => Promise.all([...group.map(g => g.src === 'cash' ? adapter.deleteCash(g.id) : g.src === 'exch' ? adapter.deleteStock(g.id) : adapter.removeTx(g.oid, g.rec)), ...stRecs.map(r => adapter.deleteStock(r.id))]), 'Удалено');
 }
 
 // ───────────── правка записи ─────────────
@@ -3327,7 +3305,6 @@ async function aiReject(id){ try { await api('/actions/reject', { id }); } catch
 // <price>
 // Прайс закупки: цены, по которым мы покупаем материал. Хранится в коллекции stock (kind: price, material = название),
 // поэтому название из прайса подсказывается на складе, а цена подставляется в приход.
-S.smeta = []; S.smetaErr = '';
 S.pc = { lines: [] };
 const PR_GROUPS = ['Полотно', 'Профиль и багет', 'Свет', 'Крепёж и расходники', 'Прочее'];
 const PR_UNITS = ['м²', 'м', 'пог.м', 'шт', 'рул', 'кг', 'упак', 'л', 'компл.'];
@@ -3469,7 +3446,6 @@ document.addEventListener('change', e => {
     objects: a => { S.objects = a; updateAll(); },
     cash: a => { S.cashbox = a; updateAll(); },
     stock: (a, err) => { if(a) S.stock = a; S.stockErr = err || ''; updateAll(); },
-    smeta: (a, err) => { if(a) S.smeta = a; S.smetaErr = err || ''; updateAll(); },
     conn: (c, msg) => { S.conn = c; S.connMsg = msg || ''; updateHeader(); updateAi(); }
   });
   if(S.dev.token){ cabPull(); aiPull(); }
