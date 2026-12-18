@@ -85,7 +85,17 @@ export const fsDoc = (d: any): Row => ({ id: String(d.name).split("/").pop(), ..
 
 async function loadAll(d: Deps) {
   const [objects, cashbox] = await Promise.all([d.loadCollection("objects"), d.loadCollection("cashbox")]);
-  return { objects: objects.filter((o) => o.sandbox !== true), cashbox };
+  const service: Row | null = objects.find((o) => o.service === "ar") || null;
+  return { objects: objects.filter((o) => o.sandbox !== true), cashbox, service };
+}
+// Служебная запись приложения → записи вида exch / wstart / price для расчёта кошельков и прайса
+export function svcRows(service: Row | null): Row[] {
+  if (!service) return [];
+  const out: Row[] = [];
+  (Array.isArray(service.exch) ? service.exch : []).forEach((x: Row) => out.push({ ...x, kind: "exch" }));
+  (Array.isArray(service.prices) ? service.prices : []).forEach((x: Row) => out.push({ ...x, kind: "price", ts: x.ts || 1 }));
+  if (service.starts && typeof service.starts === "object") out.push({ kind: "wstart", starts: service.starts, ts: num(service.startsTs) || 1 });
+  return out;
 }
 async function loadStock(d: Deps): Promise<Row[]> { try { return (await d.loadCollection("stock")) || []; } catch { return []; } }
 const matKey = (n: any) => String(n ?? "").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
@@ -176,7 +186,7 @@ const DESCRIBE = `АР · Тетрадь — общая касса и объек
 Вложение возвращается первым: когда партнёр берёт деньги, сначала гасится его вложение, остальное идёт из доли прибыли.
 «Из своих» (from_own_pocket): расход, оплаченный партнёром своими деньгами, записан парой: вложение + расход с общим pair_id. На остаток кассы пара не влияет, а партнёру засчитывается вложение.
 Склад (stock): записи прихода (in: сколько, когда, почём купили; цена за единицу в сумах, у долларовой покупки есть usd за единицу и rate) и списания (out: ушло на объект по средней цене). Остаток = куплено − списано. Покупка по умолчанию записывается ещё и расходом в кассу (pay: cash), «из своих» (own) — парой вложение+расход, none — только склад. Списание на объект кассу не трогает: деньги учтены при покупке.
-Кошельки: у записи кассы и объекта есть wallet: cash_uzs (наличка сум), card_uzs (карта сум), cash_usd (наличка $), card_usd (карта $). Нет поля = наличка сум. Остатки по кошелькам есть в get_overview (wallets). Обмен между кошельками (купили или продали доллары, сняли с карты) хранится отдельно и на приход, расход и прибыль не влияет.
+Кошельки: у записи кассы и объекта есть wallet: cash_uzs (наличка сум), card_uzs (карта сум), cash_usd (наличка $), card_usd (карта $). Нет поля = наличка сум. Остатки по кошелькам есть в get_overview (wallets). Обмен между кошельками (купили или продали доллары, сняли с карты) хранится отдельно и на приход, расход и прибыль не влияет. Прайс закупки (цены, по которым покупаем материал) виден в list_stock как price_list.
 ПРАВИЛО: любое добавление, исправление и удаление ты только предлагаешь (propose_*). Ничего не меняется, пока владелец не нажмёт «Одобрить» в приложении. Не выдумывай данные: если чего-то не хватает, спроси (send_chat_message). Перед ответом по теме разговора смотри get_chat_history.`;
 
 const t = (name: string, description: string, properties: any = {}, required: string[] = []) => ({ name, description, inputSchema: { type: "object", properties, required } });
@@ -232,8 +242,7 @@ const HANDLERS: Handlers = {
 
   async get_overview(_a, _c, d) {
     const data = await loadAll(d), m = calc(data);
-    let stockRows: Row[] = [], stockOk = true;
-    try { stockRows = (await d.loadCollection("stock")) || []; } catch { stockOk = false; } // обмен (exch) и старт кошельков (wstart) лежат в stock
+    const extra = svcRows(data.service); // обмены и стартовые остатки кошельков
     const pend = await d.store.select("ar_actions", { status: "pending" });
     const by: Record<string, number> = {};
     data.objects.forEach((o) => { by[o.status] = (by[o.status] || 0) + 1; });
@@ -241,8 +250,8 @@ const HANDLERS: Handlers = {
       currency: "UZS", cash_left: r2(m.left), clients_income: r2(m.clients), object_expenses: r2(m.objExp), overhead_expenses: r2(m.overhead),
       contributions: r2(m.contrib), withdrawals: r2(m.draws), profit: r2(m.profit),
       partners: { aziz: partnerStats("aziz", m), redvan: partnerStats("redvan", m) }, objects_by_status: by, objects_count: data.objects.length, pending_proposals: pend.length,
-      wallets: walletBalances(data, stockRows),
-      wallets_note: stockOk ? "Остатки по кошелькам: cash_uzs наличка сум, card_uzs карта сум, cash_usd наличка $, card_usd карта $ (доллары в долларах)." : "Раздел stock не прочитался: остатки кошельков без стартовых сумм и обменов, могут быть неточными.",
+      wallets: walletBalances(data, extra),
+      wallets_note: "Остатки по кошелькам: cash_uzs наличка сум, card_uzs карта сум, cash_usd наличка $, card_usd карта $ (доллары в долларах)." + (data.service?.startsTs ? "" : " Сверка остатков ещё не сделана: цифры по кошелькам примерные."),
     };
   },
 
@@ -360,7 +369,7 @@ const HANDLERS: Handlers = {
   },
 
   async get_stock(a, _c, d) {
-    const list = await loadStock(d), mats = stockModel(list);
+    const [list, all] = await Promise.all([loadStock(d), loadAll(d)]), mats = stockModel(list.concat(svcRows(all.service).filter((r) => r.kind === "price")));
     const q = matKey(a.search), limit = Math.min(Math.max(num(a.limit) || 30, 1), 200);
     const shown = q ? mats.filter((x) => x.key.includes(q)) : mats;
     // price_list: закупочная цена из прайса (по ней покупаем материал); in_qty/out_qty: факт склада
@@ -698,7 +707,7 @@ export async function archiveTake(d: Deps, force = false) {
   const cur = (await d.store.select("ar_archive", { month }))[0];
   const age = cur ? now - Date.parse(cur.taken_at) : Infinity;
   if (age < (force ? ARCH_MIN_GAP_MS : ARCH_FRESH_MS)) return { status: "fresh", month, taken_at: cur.taken_at };
-  const { objects, cashbox } = await loadAll(d);
+  const { objects, cashbox, service } = await loadAll(d);
   let stock: Row[] = [], stockOk = true, smeta: Row[] = [], smetaOk = true;
   try { stock = (await d.loadCollection("stock")) || []; } catch { stockOk = false; }
   let smetaErr = "";
@@ -708,7 +717,7 @@ export async function archiveTake(d: Deps, force = false) {
   if (!smetaOk) smeta = Array.isArray(prev?.smeta) ? prev.smeta : [];
   const counts = { objects: objects.length, cashbox: cashbox.length, stock: stock.length, stock_ok: stockOk, smeta: smeta.length, smeta_ok: smetaOk, ...(smetaErr ? { smeta_err: smetaErr } : {}) };
   if (!objects.length && !cashbox.length && !stock.length && cur && (cur.counts?.objects || cur.counts?.cashbox || cur.counts?.stock)) return { status: "empty_skipped", month };
-  const data = { objects, cashbox, stock, smeta };
+  const data = { objects, cashbox, stock, smeta, service };
   if (JSON.stringify(data).length > ARCH_MAX_CHARS) throw new Error("Копия слишком большая для архива.");
   const taken_at = isoNow(d);
   if (cur) { await d.store.update("ar_archive", { month }, { taken_at, counts }); await d.store.update("ar_archive_data", { month }, { data }); }

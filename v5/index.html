@@ -408,6 +408,7 @@ textarea.in{resize:vertical;font-family:inherit}
 .pair b.neg{color:var(--red)}
 .nudge{margin:0;padding:11px 14px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh);font-size:13.5px;color:var(--soft);display:flex;gap:10px;align-items:center}
 .nudge::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--red)}
+.toast.err{background:var(--red);color:#fff}
 .toast .tb{background:transparent;border:0;color:inherit;font-weight:700;text-decoration:underline;margin-left:10px;padding:0 4px}
 .wg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .wt{border:0;background:var(--paper);border-radius:14px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--soft)}
@@ -698,7 +699,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.22</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.23</div>
       </div>
     </section>
   </main>
@@ -939,6 +940,13 @@ async function liveAdapter(){
     removeTx: (oid, tx) => fs.updateDoc(fs.doc(db, 'objects', oid), { transactions: fs.arrayRemove(tx) }),
     setStatus: (oid, s) => fs.updateDoc(fs.doc(db, 'objects', oid), { status: s, statusTs: fs.serverTimestamp() }),
     updateObject: (oid, patch) => fs.updateDoc(fs.doc(db, 'objects', oid), patch),
+    // Служебная запись приложения: обмены, старт кошельков, прайс. mut получает текущие массивы и возвращает изменения.
+    svc: mut => fs.runTransaction(db, async tr => {
+      const ref = fs.doc(db, 'objects', SVC_ID), snap = await tr.get(ref), cur = snap.exists() ? snap.data() : null;
+      const patch = mut({ exch: (cur && cur.exch) || [], prices: (cur && cur.prices) || [], starts: (cur && cur.starts) || {} });
+      if(cur) tr.update(ref, { ...patch, svcTs: Date.now() });
+      else tr.set(ref, { ...SVC_BASE, ...patch, svcTs: Date.now(), createdAt: fs.serverTimestamp(), statusTs: fs.serverTimestamp() });
+    }),
     // id известен сразу, запись уходит в базу сама (работает и без сети)
     createObject: obj => { const ref = fs.doc(fs.collection(db, 'objects')); return { id: ref.id, done: fs.setDoc(ref, { ...obj, statusTs: fs.serverTimestamp(), createdAt: fs.serverTimestamp() }) }; },
     updateStock: (id, patch) => fs.updateDoc(fs.doc(db, 'stock', id), patch)
@@ -947,7 +955,7 @@ async function liveAdapter(){
 function offlineAdapter(e){
   const fail = () => Promise.reject(new Error('нет связи с базой'));
   return { mode: 'live', subscribe(on){ on.conn('err', 'Не удалось загрузить базу. Проверь интернет и открой приложение заново.'); },
-    addCash: fail, addStock: fail, deleteStock: fail, deleteCash: fail, updateCash: fail, editTx: fail, addObject: fail, addTx: fail, removeTx: fail, setStatus: fail, updateObject: fail, updateStock: fail, createObject: () => ({ id: '', done: fail() }) };
+    addCash: fail, addStock: fail, deleteStock: fail, deleteCash: fail, updateCash: fail, editTx: fail, addObject: fail, addTx: fail, removeTx: fail, setStatus: fail, updateObject: fail, svc: fail, updateStock: fail, createObject: () => ({ id: '', done: fail() }) };
 }
 // Демо: всё в памяти, в базу ничего не пишется
 function demoAdapter(){
@@ -961,6 +969,9 @@ function demoAdapter(){
     { id: 'o2', name: 'Офис, Юнусабад (демо)', type: 'project', partner: 'redvan', status: 'working', addr: 'пр. Пример, 5', area: 60, date: dayKey(now - 2 * D), note: '', locked: false, createdBy: 'redvan', transactions: [
       { id: 4, ts: now - 2 * D, desc: 'Аванс', amount: 600000, type: 'income', cat: '💰 Аванс', createdBy: 'redvan', locked: false },
       { id: 5, ts: now - 2 * D + 7200000, desc: 'Светильники', amount: 138000, type: 'expense', cat: '📦 Материал', createdBy: 'redvan', locked: false } ] },
+    { id: 'ar_service', ...SVC_BASE, exch: [], starts: {}, prices: [
+      { id: 'pd1', material: 'Багет', group: 'Профиль и багет', unit: 'м', cur: 'uzs', buy: 3300, ts: now - 9 * D, createdBy: 'aziz' },
+      { id: 'pd2', material: 'Вставка чёрная', group: 'Профиль и багет', unit: 'м', cur: 'usd', buy: 0.65, ts: now - 9 * D, createdBy: 'aziz' } ] },
     { id: 'o3', name: 'Замер, Сергели (демо)', type: 'measure', partner: 'aziz', status: 'waiting', addr: 'ул. Пример, 30', area: 0, date: dayKey(now + D), note: '', locked: false, createdBy: 'aziz', transactions: [] }
   ];
   let cash = [
@@ -984,9 +995,7 @@ function demoAdapter(){
     { id: 'k4', kind: 'out', sid: 'ds4', ts: now - 3 * D, material: 'Багет', unit: 'м', qty: 85, price: 3240, sum: 275400, objectId: 'o1', objectName: 'Квартира, Чиланзар (демо)', partner: 'aziz', createdBy: 'aziz' },
     { id: 'k5', kind: 'out', sid: 'ds5', ts: now - 2 * D, material: 'Вставка чёрная', unit: 'м', qty: 42, price: 7800, sum: 327600, objectId: 'o2', objectName: 'Офис, Юнусабад (демо)', partner: 'redvan', createdBy: 'redvan' },
     { id: 'k6', kind: 'out', sid: 'ds6', ts: now - 1 * D, material: 'Площадка 60–110', unit: 'шт', qty: 85, price: 3500, sum: 297500, partner: 'redvan', createdBy: 'redvan' },
-    { id: 'k7', kind: 'min', ts: now - 6 * D, material: 'Площадка 60–110', min: 20, createdBy: 'redvan' },
-    { id: 'k8', kind: 'price', material: 'Багет', group: 'Профиль и багет', unit: 'м', cur: 'uzs', buy: 3300, ts: now - 9 * D, createdBy: 'aziz' },
-    { id: 'k9', kind: 'price', material: 'Вставка чёрная', group: 'Профиль и багет', unit: 'м', cur: 'usd', buy: 0.65, ts: now - 9 * D, createdBy: 'aziz' }
+    { id: 'k7', kind: 'min', ts: now - 6 * D, material: 'Площадка 60–110', min: 20, createdBy: 'redvan' }
   ];
   let sub = null;
   const emit = () => { if(!sub) return; sub.objects(JSON.parse(JSON.stringify(objects))); sub.cash(JSON.parse(JSON.stringify(cash))); if(sub.stock) sub.stock(JSON.parse(JSON.stringify(stock)), ''); };
@@ -1005,6 +1014,8 @@ function demoAdapter(){
     removeTx(oid, tx){ const o = objects.find(x => x.id === oid); if(o) o.transactions = o.transactions.filter(t => t.id !== tx.id); return ok(); },
     setStatus(oid, s){ const o = objects.find(x => x.id === oid); if(o) o.status = s; return ok(); },
     updateObject(oid, patch){ const o = objects.find(x => x.id === oid); if(o) Object.assign(o, patch); return ok(); },
+    svc(mut){ const o = objects.find(x => x.id === SVC_ID); const patch = mut({ exch: (o && o.exch) || [], prices: (o && o.prices) || [], starts: (o && o.starts) || {} });
+      if(o) Object.assign(o, patch); else objects.push({ id: SVC_ID, ...SVC_BASE, ...patch }); return ok(); },
     createObject(obj){ const id = uid(); objects.unshift({ id, ...obj }); return { id, done: ok() }; },
     updateStock(id, patch){ const r = stock.find(x => x.id === id); if(r) Object.assign(r, patch); return ok(); }
   };
@@ -1012,10 +1023,10 @@ function demoAdapter(){
 
 // ───────────── интерфейс ─────────────
 let toastTimer = null;
-function toast(msg, act){
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+function toast(msg, act, err){
+  const t = $('#toast'); t.textContent = msg; t.hidden = false; t.classList.toggle('err', !!err);
   if(act){ const b = document.createElement('button'); b.className = 'tb'; b.textContent = act.label; b.onclick = () => { t.hidden = true; clearTimeout(toastTimer); act.fn(); }; t.append(b); }
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, act ? 7000 : 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, act || err ? 7000 : 2600);
 }
 const partnerOf = x => (x === 'redvan' ? 'redvan' : 'aziz');
 
@@ -1072,8 +1083,8 @@ function pickTs(v){
 const BACK_MSG = 'Дата: не раньше чем 10 дней назад';
 // ───────────── кошельки и обмен ─────────────
 // Каждая запись кассы и объекта может иметь поле wallet: cash_uzs, card_uzs, cash_usd, card_usd. Нет поля: «наличка сум».
-// Обмен хранится в коллекции stock (kind: exch): сколько отдали из одного кошелька и сколько получили в другой.
-// Стартовые остатки кошельков тоже в stock (kind: wstart). Общий остаток в кассе (в сумах) от кошельков не зависит.
+// Обмены, стартовые остатки кошельков и прайс закупки лежат в одной служебной записи objects/ar_service
+// (sandbox: true, в объекты и расчёты не попадает). Правила базы пропускают её, а записи других видов в stock и cashbox нет. Общий остаток в кассе (в сумах) от кошельков не зависит.
 const WALLETS = [
   { id: 'cash_uzs', name: 'Наличка, сум', short: 'Нал сум', cur: 'UZS' },
   { id: 'card_uzs', name: 'Карта, сум', short: 'Карта сум', cur: 'UZS' },
@@ -1088,9 +1099,10 @@ function wAmount(rec, w){
   if(w.cur === 'USD'){ const u = Number(rec.usd) || 0; if(u > 0) return u; const r = Number(rec.rate) || S.rate || 0; return r > 0 ? (Number(rec.amount) || 0) / r : 0; }
   return Number(rec.amount) || 0;
 }
-// Обмен (kind: exch) и стартовые остатки кошельков (kind: wstart) хранятся в коллекции stock: она в базе открыта.
-const wStartRec = () => S.stock.filter(r => r.kind === 'wstart').sort((a, b) => tsNum(b.ts) - tsNum(a.ts))[0];
-const wStarts = () => (wStartRec() || {}).starts || {};
+const SVC_ID = 'ar_service';
+const SVC_BASE = { name: 'АР служебное: кошельки и прайс (не удалять)', sandbox: true, service: 'ar', type: 'measure', status: 'cancelled', partner: 'aziz', locked: true, transactions: [], addr: '', note: 'Служебная запись приложения АР · Тетрадь: обмены валюты, остатки кошельков, прайс закупки. Не удалять.' };
+const svcDoc = () => S.objects.find(o => o.id === SVC_ID) || {};
+const wStarts = () => svcDoc().starts || {};
 function walletBalances(){
   const st = wStarts(), b = {};
   WALLETS.forEach(w => { b[w.id] = Number(st[w.id]) || 0; });
@@ -1107,7 +1119,7 @@ function spendSplit(ym){
   realObjects().forEach(o => txOf(o).forEach(t => { if(t.type === 'expense' && Number(t.ts)) add(t, Number(t.ts)); }));
   return out;
 }
-const exchList = () => S.stock.filter(r => r.kind === 'exch');
+const exchList = () => Array.isArray(svcDoc().exch) ? svcDoc().exch : [];
 const exchRate = x => { const a = walletById(x.from), b = walletById(x.to); if(a.cur === b.cur || !(x.give > 0) || !(x.get > 0)) return 0; return a.cur === 'USD' ? x.get / x.give : x.give / x.get; };
 // Средний курс, по которому покупали доллары за сумы
 function avgUsdCost(){
@@ -1125,7 +1137,7 @@ function updateWallets(){
   const el = $('#wallets'); if(!el) return;
   if(!S.cashbox.length && !realObjects().length && !exchList().length){ el.hidden = true; return; }
   el.hidden = false;
-  const b = walletBalances(), rate = Number(S.rate) || 0, hasStart = !!wStartRec();
+  const b = walletBalances(), rate = Number(S.rate) || 0, hasStart = !!svcDoc().startsTs;
   const usdBal = b.cash_usd + b.card_usd, total = b.cash_uzs + b.card_uzs + usdBal * rate;
   const sp = spendSplit(ymOf(Date.now())), ex = exchList(), avg = avgUsdCost();
   const fxAll = ex.reduce((a, x) => { const d = exchFx(x); return d === null ? a : a + d; }, 0), fxN = ex.filter(x => exchFx(x) !== null).length;
@@ -1134,9 +1146,9 @@ function updateWallets(){
     <div class="wl">Всего ≈ <b>${usdBal && !rate ? 'нужен курс доллара' : fmt(total) + ' сум'}</b>${usdBal && rate ? ' (доллар по ' + fmt(rate) + ')' : ''}</div>
     <div class="wl">За этот месяц потрачено: наличкой <b>${fmt(sp.cash)}</b> · с карты <b>${fmt(sp.card)}</b></div>
     ${ex.length ? `<div class="wl">${avg ? 'Средний курс покупки $: <b>' + fmt(avg) + '</b>' : ''}${fxN ? (avg ? ' · ' : '') + 'курсовая разница: <b>' + fxTxt(fxAll) + ' сум</b>' : ''}</div>` : ''}
-    ${S.stockErr ? '<div class="wl warn">Обмен и сверка сейчас не сохранятся: база не открыла раздел склада. ' + esc(S.stockErr) + '</div>' : hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
+    ${hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
     ${S.wf ? `<div class="wl">Показаны записи: <b>${walletById(S.wf).name}</b> <button class="btn3" data-act="wfilter" data-w="${S.wf}" style="padding:0 0 0 6px">Сбросить</button></div>` : ''}
-    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen"${S.stockErr ? ' disabled' : ''}>Обмен</button><button class="btn2" data-act="rcOpen"${S.stockErr ? ' disabled' : ''}>Сверка</button></div>`;
+    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen">Обмен</button><button class="btn2" data-act="rcOpen">Сверка</button></div>`;
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
 // — сверка: впиши реальные остатки, приложение подберёт стартовые —
@@ -1156,9 +1168,8 @@ function saveRecon(){
     const flows = b[w.id] - (Number(old[w.id]) || 0);
     starts[w.id] = Math.round((real - flows) * 100) / 100;
   }
-  const cur = wStartRec();
   closeSheet();
-  guard(() => cur ? adapter.updateStock(cur.id, { starts, ts: Date.now(), editedBy: S.me }) : adapter.addStock({ kind: 'wstart', starts, ts: Date.now(), createdBy: S.me }), 'Остатки сохранены');
+  guardSure(() => adapter.svc(() => ({ starts, startsTs: Date.now(), startsBy: S.me })), 'Остатки сохранены');
 }
 // — обмен и перевод между кошельками —
 function openExch(id){
@@ -1221,12 +1232,13 @@ function saveExch(){
     ts: old && dayKey(tsNum(old.ts)) === E.date ? tsNum(old.ts) : ts, createdBy: old ? (old.createdBy || S.me) : S.me, ...(old ? { editedBy: S.me, editedTs: Date.now() } : {}) };
   if(wt.cur === 'USD' && wf.cur === 'UZS'){ S.rate = Number(S.rate) || Math.round(give / get); }
   closeSheet(); S.ex = null;
-  guard(() => E.id ? adapter.updateStock(E.id, rec) : adapter.addStock(rec), 'Обмен записан');
+  const id = E.id || ('x' + newId());
+  guardSure(() => adapter.svc(d => ({ exch: E.id ? d.exch.map(x => x.id === id ? { ...rec, id } : x) : d.exch.concat({ ...rec, id }) })), 'Обмен записан');
 }
 function delExch(){
   const id = S.ex && S.ex.id; if(!id) return;
   if(!confirm('Удалить обмен? Остатки кошельков пересчитаются.')) return;
-  closeSheet(); S.ex = null; guard(() => adapter.deleteStock(id), 'Удалено');
+  closeSheet(); S.ex = null; guardSure(() => adapter.svc(d => ({ exch: d.exch.filter(x => x.id !== id) })), 'Удалено');
 }
 
 // Единая лента: записи кассы и движения по объектам
@@ -1769,9 +1781,16 @@ function updateAll(){
 
 // ───────────── записи ─────────────
 function newId(){ return Date.now() + Math.floor(Math.random() * 1000); }
+const saveErr = e => { const c = e && (e.code || ''); return c === 'permission-denied' || /permission/i.test(String(e && e.message)) ? 'база не приняла запись (правила Firebase)' : c === 'unavailable' || /offline|network/i.test(String(e && e.message)) ? 'нет связи с базой' : (c || (e && e.message) || 'ошибка'); };
 async function guard(promiseFn, okMsg, onFail){
   try { const p = promiseFn(); if(okMsg) toast(okMsg); await p; }
-  catch(e){ console.error(e); toast('Не сохранилось: ' + (e.code || e.message || 'ошибка')); if(onFail) try { onFail(); } catch(x){} }
+  catch(e){ console.error(e); toast('Не сохранилось: ' + saveErr(e), null, true); if(onFail) try { onFail(); } catch(x){} }
+}
+// «Записано» показываем только после ответа базы (для обмена, сверки, прайса: они идут через транзакцию и требуют сети)
+async function guardSure(promiseFn, okMsg){
+  toast('Сохраняю…');
+  try { await promiseFn(); toast(okMsg); }
+  catch(e){ console.error(e); toast('Не сохранилось: ' + saveErr(e), null, true); }
 }
 const usdFields = p => (p && p.usd ? { usd: p.usd, rate: p.rate } : {});
 function entryGo(){
@@ -1830,7 +1849,7 @@ function delItem(key){
   const msg = stRecs.length ? 'Удалить «' + it.desc + '» и запись прихода на складе?' : group.length > 1 ? 'Удалить «' + it.desc + '» вместе со связанной записью (вложение и расход «из своих»)?' : 'Удалить запись «' + it.desc + '»? Остаток и доли пересчитаются.';
   if(!confirm(msg)) return;
   S.openRow = null;
-  guard(() => Promise.all([...group.map(g => g.src === 'cash' ? adapter.deleteCash(g.id) : g.src === 'exch' ? adapter.deleteStock(g.id) : adapter.removeTx(g.oid, g.rec)), ...stRecs.map(r => adapter.deleteStock(r.id))]), 'Удалено');
+  guard(() => Promise.all([...group.map(g => g.src === 'cash' ? adapter.deleteCash(g.id) : g.src === 'exch' ? adapter.svc(d => ({ exch: d.exch.filter(x => x.id !== g.id) })) : adapter.removeTx(g.oid, g.rec)), ...stRecs.map(r => adapter.deleteStock(r.id))]), 'Удалено');
 }
 
 // ───────────── правка записи ─────────────
@@ -2179,10 +2198,11 @@ function updateStock(){
     $$('#st-kind button').forEach(b => b.classList.toggle('on', b.dataset.k === st.kind));
     $('#st-in-only').hidden = out; $('#st-out-only').hidden = !out; $('#st-unit-box').hidden = out;
     const mats = stockModelNow(), nm = $('#st-mat');
-    const names = (out ? mats.filter(x => x.left > 0) : mats).map(x => x.name);
+    const names = out ? mats.filter(x => x.left > 0).map(x => x.name) : [...new Set(mats.map(x => x.name).concat(priceList().map(p => p.material)))];
     const dl = $('#st-mats'); const dh = names.join('|'); if(dl.dataset.h !== dh){ dl.innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); dl.dataset.h = dh; }
     const e = mats.find(x => x.key === matKey(nm.value));
     if(e && e.unit && !st.unitTouched && !out) st.unit = e.unit;
+    else if(!e && !st.unitTouched && !out){ const pu = priceOf(nm.value); if(pu && pu.unit) st.unit = pu.unit; }
     const us = $('#st-unit'), uh = [...new Set([...UNITS, st.unit])].join('|') + '|' + st.unit;
     if(us.dataset.h !== uh){ us.innerHTML = [...new Set([...UNITS, st.unit])].map(u => `<option>${esc(u)}</option>`).join(''); us.dataset.h = uh; }
     us.value = st.unit;
@@ -3316,7 +3336,7 @@ const PR_SEED = [
   ['Дюбель-гвозди', 3, 'упак'], ['Саморезы', 3, 'упак'], ['Клей', 3, 'шт'], ['Маскировочная лента', 3, 'шт']
 ];
 const dateTs = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? (v === todayStr() ? Date.now() : new Date(v + 'T12:00:00').getTime()) : NaN;
-const priceList = () => S.stock.filter(r => r.kind === 'price');
+const priceList = () => Array.isArray(svcDoc().prices) ? svcDoc().prices : [];
 const priceOf = name => priceList().find(r => matKey(r.material) === matKey(name));
 const prSum = (v, cur) => cur === 'usd' ? (Number(S.rate) > 0 ? Math.round(v * S.rate) : 0) : Math.round(v);
 const prTxt = (v, cur) => cur === 'usd' ? '$' + fmt2(v) : fmt(v) + ' сум';
@@ -3395,24 +3415,26 @@ function prSave(){
   if(dup){ toast('Такой материал уже есть в прайсе'); return; }
   const rec = { kind: 'price', material: name, group: $('#pr-group').value, unit: $('#pr-unit').value, cur: S.pr.cur, buy: prNum(raw), ts: old ? (tsNum(old.ts) || Date.now()) : Date.now(), createdBy: old ? (old.createdBy || S.me) : S.me, ...(old ? { editedBy: S.me, editedTs: Date.now() } : {}) };
   closeSheet();
-  guard(() => old ? adapter.updateStock(old.id, rec) : adapter.addStock(rec), 'Сохранено');
+  const id = old ? old.id : ('p' + newId());
+  guardSure(() => adapter.svc(d => ({ prices: old ? d.prices.map(x => x.id === id ? { ...rec, id } : x) : d.prices.concat({ ...rec, id }) })), 'Сохранено');
 }
 function prDel(){
   const id = S.pr && S.pr.id; if(!id) return;
   if(!confirm('Удалить материал из прайса? Записи склада останутся.')) return;
-  closeSheet(); guard(() => adapter.deleteStock(id), 'Удалено');
+  closeSheet(); guardSure(() => adapter.svc(d => ({ prices: d.prices.filter(x => x.id !== id) })), 'Удалено');
 }
 function prSeed(){
   const have = new Set(priceList().map(p => matKey(p.material)));
   const add = PR_SEED.filter(x => !have.has(matKey(x[0])));
   if(!add.length){ toast('Все типовые материалы уже есть'); return; }
   const now = Date.now();
-  guard(() => Promise.all(add.map((x, i) => adapter.addStock({ kind: 'price', material: x[0], group: PR_GROUPS[x[1]], unit: x[2], cur: 'uzs', buy: 0, ts: now + i, createdBy: S.me }))), 'Добавлено: ' + add.length + '. Впиши цены');
+  const recs = add.map((x, i) => ({ id: 'p' + (newId() + i), kind: 'price', material: x[0], group: PR_GROUPS[x[1]], unit: x[2], cur: 'uzs', buy: 0, ts: now + i, createdBy: S.me }));
+  guardSure(() => adapter.svc(d => ({ prices: d.prices.concat(recs.filter(r => !d.prices.some(p => matKey(p.material) === matKey(r.material)))) })), 'Добавлено: ' + add.length + '. Впиши цены');
 }
 // экран «Прайс»
 function updateSmeta(force){
   const root = $('#tab-smeta'); if(!root) return;
-  const er = $('#sm-err'); er.hidden = !S.stockErr; er.textContent = S.stockErr ? 'Прайс не загрузился: ' + S.stockErr : '';
+  const er = $('#sm-err'); er.hidden = true;
   const html = prListHtml();
   const typing = document.activeElement && $('#sm-body').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
   if((force || !typing) && $('#sm-body').dataset.h !== html){ $('#sm-body').innerHTML = html; $('#sm-body').dataset.h = html; }

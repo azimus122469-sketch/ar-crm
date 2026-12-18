@@ -1,4 +1,4 @@
-import { createHandler, TOOLS, fsDoc, walletBalances } from '../functions/ar-mcp/core.ts';
+import { createHandler, TOOLS, fsDoc, walletBalances, svcRows } from '../functions/ar-mcp/core.ts';
 let fails = 0; const check = (n: string, c: any, x: any = '') => { if(!c){ fails++; console.log('FAIL', n, x); } else console.log('ok  ', n); };
 
 // ── фейковая база ──
@@ -228,6 +228,15 @@ check('декодер Firestore', d.id === 'abc' && d.n === 5 && d.t[0].amount =
     check('кошельки: карта сум = приход − забрал', w.card_uzs === 1200000 - 50000, JSON.stringify(w));
     check('кошельки: нал $ в долларах', w.cash_usd === 10 - 50 + 100 + 10, JSON.stringify(w));
     check('кошельки: без поля wallet считается наличкой сум, карта $ пуста', w.card_usd === 0, JSON.stringify(w));
+  }
+  // ── служебная запись: обмены, старт кошельков, прайс ──
+  {
+    const svc = { id: 'ar_service', service: 'ar', sandbox: true, exch: [{ id: 'x1', from: 'cash_usd', to: 'cash_uzs', give: 200, get: 2400000, ts: 5 }], starts: { cash_uzs: 100000 }, startsTs: 3, prices: [{ id: 'p1', material: 'Багет', unit: 'м', buy: 3300, cur: 'uzs' }] };
+    const rows = svcRows(svc as any);
+    const w = walletBalances({ objects: [], cashbox: [] } as any, rows as any);
+    check('служебная запись: обмен $200 → сумы учтён', w.cash_usd === -200 && w.cash_uzs === 100000 + 2400000, JSON.stringify(w));
+    check('служебная запись: прайс виден как price', rows.some((r: any) => r.kind === 'price' && r.material === 'Багет'), JSON.stringify(rows));
+    check('без служебной записи пусто', svcRows(null).length === 0);
   }
   console.log(fails ? 'CORE FAILED ' + fails : 'ALL CORE TESTS PASSED'); process.exit(fails ? 1 : 0);
 })();
