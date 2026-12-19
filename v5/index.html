@@ -677,6 +677,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Вход в приложение</div>
           <div class="hint" id="pin-info"></div>
           <button class="btn2" data-act="changePin">Сменить код</button>
+          <button class="btn2" data-act="logout" style="color:var(--red)">Выйти</button>
           <button class="btn2" id="bio-btn" data-act="bioToggle" hidden></button>
           <div class="hint" id="bio-msg"></div>
           <div class="hint" id="auth-msg"></div>
@@ -699,7 +700,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.23</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.24</div>
       </div>
     </section>
   </main>
@@ -1767,7 +1768,7 @@ function updateMore(){
   const live = adapter && adapter.mode === 'live';
   $('#mode-info').textContent = live ? 'Рабочая база. Записи видят оба партнёра и старая CRM.' : 'Демо. Записи живут только пока открыта страница.';
   $('#mode-link').hidden = !live;
-  $('#pin-info').textContent = LS.get('ar_pin') ? 'Код свой, 4 цифры. Хранится только на этом телефоне.' : 'Сейчас код по умолчанию: 0000. Смените его на свой.';
+  $('#pin-info').textContent = LS.get('ar_pin') ? 'Код свой, 4 цифры. Хранится только на этом телефоне. Спрашивается при входе, после «Выйти».' : 'Сейчас код по умолчанию: 0000. Смените его на свой. Спрашивается при входе, после «Выйти».';
   const bb = $('#bio-btn'); bb.hidden = !S.bioOk; bb.textContent = LS.get('ar_bio') ? 'Выключить вход по Face ID / отпечатку' : 'Включить вход по Face ID / отпечатку';
   $('#bio-msg').textContent = S.bioOk === false ? 'На этом устройстве вход по Face ID / отпечатку недоступен.' : '';
   const AM = { ok: 'Защита базы: устройство подтверждено сервером.', off: 'Защита базы: на сервере ещё не задан ключ Firebase, база пока открыта по общему ключу.', nodev: 'Защита базы: подключи устройство в «Мой кабинет», тогда оно получит доступ к закрытой базе.', fail: 'Защита базы: не удалось подтвердить устройство. Проверь интернет.' };
@@ -2413,7 +2414,7 @@ function lockGate(){
     let buf = '', bad = 0, wait = false;
     const L = $('#lock'), bio = $('#lock-bio');
     const dots = err => { $('#lock-dots').innerHTML = [0, 1, 2, 3].map(i => `<div class="dot ${i < buf.length ? 'on' : ''} ${err ? 'err' : ''}"></div>`).join(''); };
-    const open = () => { L.hidden = true; resolve(); };
+    const open = () => { LS.set('ar_in', '1'); L.hidden = true; resolve(); };
     $('#lock-title').textContent = 'Введите код';
     $('#lock-sub').textContent = '';
     $('#lock-pad').innerHTML = ['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}">${k}</button>`).join('');
@@ -2650,6 +2651,7 @@ const ACT = {
   createObj,
   mep: el => { S.me = el.dataset.p; LS.set('ar_pill', S.me); S.entry.partner = null; updateAll(); toast('Работает ' + NAMES[S.me]); },
   changePin: openPinSheet, pinSave, bioToggle,
+  logout: () => { if(!confirm('Выйти? В следующий раз приложение спросит код.')) return; LS.del('ar_in'); location.reload(); },
   stView: el => { S.stk.view = el.dataset.v; updateStock(); },
   stOpen: el => stockOpen(el.dataset.k),
   stClose: () => { S.stk.open = false; updateStock(); },
@@ -3457,7 +3459,8 @@ document.addEventListener('change', e => {
 // ───────────── запуск ─────────────
 (async function boot(){
   if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-  if(!DEMO) await lockGate();
+  // Код спрашивается один раз: после входа обновление страницы и свайп вниз не выкидывают на экран кода, пока не нажата «Выйти»
+  if(!DEMO && LS.get('ar_in') !== '1') await lockGate();
   $('#app').hidden = false;
   drRestore();
   updateAll();
