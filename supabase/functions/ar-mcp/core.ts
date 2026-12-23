@@ -86,7 +86,8 @@ export const fsDoc = (d: any): Row => ({ id: String(d.name).split("/").pop(), ..
 async function loadAll(d: Deps) {
   const [objects, cashbox] = await Promise.all([d.loadCollection("objects"), d.loadCollection("cashbox")]);
   const service: Row | null = objects.find((o) => o.service === "ar") || null;
-  return { objects: objects.filter((o) => o.sandbox !== true), cashbox, service };
+  // Запись кассы, перенесённая на объект (movedTo), остаётся в базе для истории, но в расчёт не входит: её сумма уже на объекте
+  return { objects: objects.filter((o) => o.sandbox !== true), cashbox: cashbox.filter((c) => !c.movedTo), service };
 }
 // Служебная запись приложения → записи вида exch / wstart / price для расчёта кошельков и прайса
 export function svcRows(service: Row | null): Row[] {
@@ -106,38 +107,66 @@ function stockModel(list: Row[], endTs = Infinity) {
   const m = new Map<string, any>();
   for (const r of xs) {
     const k = matKey(r.material); if (!k) continue;
-    const e = m.get(k) || { key: k, name: r.material, unit: r.unit || "", in_qty: 0, in_sum: 0, out_qty: 0, out_sum: 0, last_purchase: null, min: null, price_list: null };
+    const e = m.get(k) || { key: k, name: r.material, unit: r.unit || "", in_qty: 0, in_sum: 0, out_qty: 0, out_sum: 0, last_purchase: null, min: null, price_list: null, prio: false };
     e.name = r.material; if (r.unit) e.unit = r.unit;
     if (r.kind === "in") { e.in_qty += num(r.qty); e.in_sum += num(r.sum); e.last_purchase = { date: dayStr(tsNum(r.ts)), qty: num(r.qty), price: num(r.price), usd: r.usd ?? null, rate: r.rate ?? null }; }
     else if (r.kind === "out") { e.out_qty += num(r.qty); e.out_sum += num(r.sum); }
     else if (r.kind === "min") e.min = num(r.min) > 0 ? num(r.min) : null;
+    else if (r.kind === "prio") e.prio = r.on === true;
     else if (r.kind === "price") e.price_list = { price: num(r.buy), currency: r.cur === "usd" ? "USD" : "UZS", group: r.group || "" };
     m.set(k, e);
   }
   return [...m.values()].map((e) => {
     const left = r3(e.in_qty - e.out_qty), avg = e.in_qty ? e.in_sum / e.in_qty : 0;
-    return { ...e, in_qty: r3(e.in_qty), out_qty: r3(e.out_qty), left, avg_price: r2(avg), value: Math.round(left * avg), low: e.min != null && left < e.min };
+    return { ...e, in_qty: r3(e.in_qty), out_qty: r3(e.out_qty), left, avg_price: r2(avg), value: Math.round(left * avg), low: e.min != null && left < e.min, buy_first: !!e.prio };
   }).sort((a, b) => String(a.name).localeCompare(String(b.name), "ru"));
 }
 const txOf = (o: Row): Row[] => (Array.isArray(o.transactions) ? o.transactions : []);
 const sumBy = (xs: Row[], pred: (x: Row) => boolean) => xs.filter(pred).reduce((s, x) => s + num(x.amount), 0);
 
-// Те же формулы, что в приложении: остаток = клиенты + вложения − расходы объектов − общие расходы − взято себе
+// Те же формулы, что в приложении (v5.27).
+// isWO: материал со склада (fromStock) — расход объекта по закупочной цене, деньги не уходят, а переходят из основной кассы в бюджет на закуп.
+// isBuy: закуп материала на склад из кассы — деньги ушли, но это не расход (материал лежит на складе).
+const isWO = (r: Row) => r.fromStock === true;
+const isBuy = (c: Row) => c.type === "overhead" && !isWO(c) && (c.buy === true || (!!c.stockId && /Закуп материала/.test(String(c.cat || ""))));
 function calc(data: { objects: Row[]; cashbox: Row[] }, upToYm?: number) {
   const ok = (ts: any) => (upToYm ? ymOf(tsNum(ts)) <= upToYm : true);
   const all = data.objects.flatMap(txOf).filter((t) => ok(t.ts));
   const cash = data.cashbox.filter((c) => ok(c.ts));
   const clients = sumBy(all, (t) => t.type === "income"), objExp = sumBy(all, (t) => t.type === "expense");
-  const contrib = sumBy(cash, (c) => c.type === "contribution"), overhead = sumBy(cash, (c) => c.type === "overhead"), draws = sumBy(cash, (c) => c.type === "draw");
-  const profit = clients - objExp - overhead;
-  return { clients, objExp, contrib, overhead, draws, profit, left: clients + contrib - objExp - overhead - draws, cash };
+  const objWO = sumBy(all, (t) => t.type === "expense" && isWO(t));
+  const overhead = sumBy(cash, (c) => c.type === "overhead" && !isBuy(c) && !isWO(c));
+  const buys = sumBy(cash, isBuy), cashWO = sumBy(cash, (c) => c.type === "overhead" && isWO(c));
+  const contrib = sumBy(cash, (c) => c.type === "contribution"), draws = sumBy(cash, (c) => c.type === "draw");
+  const writeoffs = objWO + cashWO;
+  const profit = clients - objExp - overhead - cashWO;
+  const left = clients + contrib - (objExp - objWO) - overhead - buys - draws;
+  // Бюджет на закуп не бывает меньше нуля. Закупили больше, чем списали: разница куплена из основной кассы и пока не делится.
+  const x = writeoffs - buys, budget = Math.max(x, 0), tied = Math.max(-x, 0), main = left - budget;
+  return { clients, objExp, objWO, contrib, overhead, buys, cashWO, writeoffs, draws, profit, left, budget, tied, main, cash };
 }
+// «Забрал себе» помечается каждый раз: в счёт вложения (vs: "contrib") или из доли (без пометки — из доли)
 function partnerStats(p: string, m: ReturnType<typeof calc>) {
   const c = sumBy(m.cash, (x) => x.type === "contribution" && partnerOf(x.partner) === p);
   const dr = sumBy(m.cash, (x) => x.type === "draw" && partnerOf(x.partner) === p);
-  const share = m.profit / 2, returned = Math.min(dr, c);
+  const returned = sumBy(m.cash, (x) => x.type === "draw" && partnerOf(x.partner) === p && x.vs === "contrib");
+  const share = (m.profit - m.tied) / 2;
   return { name: NAMES[p], share: r2(share), contributed: r2(c), withdrawn: r2(dr), contribution_returned: r2(returned), contribution_left_to_return: r2(c - returned), taken_from_profit_share: r2(dr - returned), owed: r2(share + c - dr) };
 }
+// Дни на объекте: вручную (o.days) или по датам — от даты объекта (или первой записи) до сдачи (или сегодня), оба дня включительно
+function objDays(o: Row, now: number) {
+  if (num(o.days) > 0) return { n: num(o.days), manual: true };
+  const st = /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || "")) ? Date.parse(o.date + "T12:00:00Z") - TZ : Math.min(...txOf(o).map((t) => tsNum(t.ts)).filter(Boolean), Infinity);
+  if (!isFinite(st)) return { n: 0, manual: false };
+  const end = o.status === "done" && tsNum(o.statusTs) ? tsNum(o.statusTs) : now;
+  const a = Date.parse(dayStr(st) + "T00:00:00Z"), b = Date.parse(dayStr(Math.max(end, st)) + "T00:00:00Z");
+  return { n: Math.round((b - a) / 86400000) + 1, manual: false };
+}
+const moneySummary = (m: ReturnType<typeof calc>) => ({
+  main_cash: r2(m.main), purchase_budget: r2(m.budget), material_bought_from_main_cash: r2(m.tied), cash_total: r2(m.left),
+  clients_income: r2(m.clients), object_expenses: r2(m.objExp), of_them_material_from_stock: r2(m.writeoffs), overhead_expenses: r2(m.overhead),
+  material_purchases: r2(m.buys), contributions: r2(m.contrib), withdrawals: r2(m.draws), profit: r2(m.profit),
+});
 /* ───────── кошельки: наличка/карта, сумы/доллары (как в приложении) ───────── */
 const WALLET_IDS = ["cash_uzs", "card_uzs", "cash_usd", "card_usd"];
 const walletId = (w: any) => (WALLET_IDS.includes(String(w)) ? String(w) : "cash_uzs");
@@ -150,8 +179,8 @@ export function walletBalances(data: { objects: Row[]; cashbox: Row[] }, extra: 
   const st = (extra.filter((r) => r.kind === "wstart").sort((a, b) => tsNum(b.ts) - tsNum(a.ts))[0] || {}).starts || {};
   const b: Record<string, number> = {};
   WALLET_IDS.forEach((id) => { b[id] = num(st[id]); });
-  data.cashbox.forEach((c) => { const id = walletId(c.wallet); b[id] += (c.type === "contribution" ? 1 : -1) * walletAmount(c, id, rate); });
-  data.objects.forEach((o) => txOf(o).forEach((t: Row) => { if (t.type === "info") return; const id = walletId(t.wallet); b[id] += (t.type === "income" ? 1 : -1) * walletAmount(t, id, rate); }));
+  data.cashbox.forEach((c) => { if (isWO(c)) return; const id = walletId(c.wallet); b[id] += (c.type === "contribution" ? 1 : -1) * walletAmount(c, id, rate); });
+  data.objects.forEach((o) => txOf(o).forEach((t: Row) => { if (t.type === "info" || isWO(t)) return; const id = walletId(t.wallet); b[id] += (t.type === "income" ? 1 : -1) * walletAmount(t, id, rate); }));
   extra.filter((r) => r.kind === "exch").forEach((x) => { b[walletId(x.from)] -= num(x.give); b[walletId(x.to)] += num(x.get); });
   WALLET_IDS.forEach((id) => { b[id] = walletUsd(id) ? r2(b[id]) : Math.round(b[id]); });
   return b;
@@ -160,10 +189,13 @@ const cashItem = (c: Row) => ({
   key: "c:" + c.id, date: dayStr(tsNum(c.ts)), time: new Date(tsNum(c.ts) + TZ).toISOString().slice(11, 16), kind: c.type, kind_name: KIND_LABEL[c.type] || c.type,
   partner: partnerOf(c.partner), amount: num(c.amount), usd: c.usd ?? null, rate: c.rate ?? null, desc: c.desc, category: c.cat || "",
   from_own_pocket: !!c.pairId, pair_id: c.pairId ?? null, entered_by: c.createdBy ?? null, edited_by: c.editedBy ?? null, wallet: walletId(c.wallet),
+  ...(c.type === "draw" ? { draw_from: c.vs === "contrib" ? "contribution" : "profit_share" } : {}), ...(isBuy(c) ? { material_purchase: true } : {}), ...(isWO(c) ? { material_from_stock: true } : {}),
+  device: c.dev ?? null,
 });
 const txItem = (o: Row, t: Row) => ({
   key: "o:" + o.id + ":" + t.id, object_id: o.id, object: o.name, date: dayStr(tsNum(t.ts)), kind: t.type === "income" ? "income" : t.type, partner: partnerOf(t.createdBy || o.partner),
   amount: num(t.amount), usd: t.usd ?? null, rate: t.rate ?? null, desc: t.desc, category: t.cat || "", from_own_pocket: !!t.pairId, pair_id: t.pairId ?? null, entered_by: t.createdBy ?? null, edited_by: t.editedBy ?? null, wallet: walletId(t.wallet),
+  ...(isWO(t) ? { material_from_stock: true } : {}), device: t.dev ?? null,
 });
 
 /* ───────── предложения ───────── */
@@ -182,10 +214,13 @@ export type Ctx = { tokenId: string | null };
 const DESCRIBE = `АР · Тетрадь — общая касса и объекты бизнеса натяжных потолков двух партнёров: Азиз (aziz, А) и Редван (redvan, Р). Все суммы в сумах (UZS); если запись сделана в долларах, у неё есть usd и rate (сум за $1), а amount уже пересчитан.
 Касса (cashbox), виды записей kind: overhead = общий расход, draw = «забрал себе» (партнёр взял деньги), contribution = «вложил» (партнёр вложил свои деньги в кассу).
 Объекты: проект (project) или замер (measure), у объекта может быть заказчик (client, client_phone); у объекта есть движения: income = приход от клиента, expense = расход по объекту.
-Формулы: прибыль = приход клиентов − расходы по объектам − общие расходы. Остаток в кассе = приход клиентов + вложения − расходы по объектам − общие расходы − взято себе. К получению партнёру = половина прибыли + его вложения − то, что он взял.
-Вложение возвращается первым: когда партнёр берёт деньги, сначала гасится его вложение, остальное идёт из доли прибыли.
+Две кассы на одном экране: основная касса (main_cash) и бюджет на закуп материала (purchase_budget). Бюджет — посчитанная часть тех же денег, не отдельный кошелёк, и между партнёрами не делится.
+Расход «со склада» (material_from_stock, fromStock): материал уходит со склада на объект, объекту пишется расход по закупочной цене из Прайса (нет цены в прайсе — по средней цене закупа); деньги из кошельков не уходят, эта сумма переходит из основной кассы в бюджет на закуп. Закуп материала (material_purchase) оплачивается из бюджета на закуп и расходом не считается: материал лежит на складе. Простой расход (бензин, обед, мастера) сгорает сразу.
+Формулы: прибыль = приход клиентов − расходы по объектам (включая материал со склада) − общие расходы. Вся касса = приход клиентов + вложения − расходы деньгами − закуп − взято себе. Бюджет на закуп = материал со склада − закуп (не меньше нуля); если закупили больше, чем списали, разница = «материал, купленный из основной кассы» (material_bought_from_main_cash), пока не делится. Основная касса = вся касса − бюджет. К получению партнёру = (прибыль − материал, купленный из основной кассы) / 2 + его вложения − то, что он взял; сумма «к получению» обоих = основная касса.
+«Забрал себе» (draw) каждый раз помечается: в счёт возврата вложения (draw_from: contribution) или из доли прибыли (profit_share); старые записи без пометки считаются из доли. «Должны вернуть вложение» = вложения − забранное в счёт вложения.
+Запись общего расхода, перенесённая на объект, в кассе не считается: её сумма теперь в расходах объекта. У объекта есть дни работы (по датам от начала до сдачи или вручную) и заработок в день.
 «Из своих» (from_own_pocket): расход, оплаченный партнёром своими деньгами, записан парой: вложение + расход с общим pair_id. На остаток кассы пара не влияет, а партнёру засчитывается вложение.
-Склад (stock): записи прихода (in: сколько, когда, почём купили; цена за единицу в сумах, у долларовой покупки есть usd за единицу и rate) и списания (out: ушло на объект по средней цене). Остаток = куплено − списано. Покупка по умолчанию записывается ещё и расходом в кассу (pay: cash), «из своих» (own) — парой вложение+расход, none — только склад. Списание на объект кассу не трогает: деньги учтены при покупке.
+Склад (stock) ведёт Редван: записи прихода (in: сколько, когда, почём купили; цена за единицу в сумах, у долларовой покупки есть usd за единицу и rate) и расхода со склада (out: ушло на объект по закупочной цене). Остаток = куплено − списано. Покупка по умолчанию оплачивается из кассы (pay: cash, из бюджета на закуп), «из своих» (own) — парой вложение+закуп, none — только склад. Материал к закупу: остаток ниже минимума (low) или отмечен «в первую очередь» (buy_first).
 Кошельки: у записи кассы и объекта есть wallet: cash_uzs (наличка сум), card_uzs (карта сум), cash_usd (наличка $), card_usd (карта $). Нет поля = наличка сум. Остатки по кошелькам есть в get_overview (wallets). Обмен между кошельками (купили или продали доллары, сняли с карты) хранится отдельно и на приход, расход и прибыль не влияет. Прайс закупки (цены, по которым покупаем материал) виден в list_stock как price_list.
 ПРАВИЛО: любое добавление, исправление и удаление ты только предлагаешь (propose_*). Ничего не меняется, пока владелец не нажмёт «Одобрить» в приложении. Не выдумывай данные: если чего-то не хватает, спроси (send_chat_message). Перед ответом по теме разговора смотри get_chat_history.`;
 
@@ -195,16 +230,16 @@ const MSG = { type: "string", description: "Короткий текст для �
 const PARTNER = { type: "string", enum: ["aziz", "redvan"] };
 export const TOOLS = [
   t("describe_crm", "Как устроена CRM: виды записей, формулы, правила. Прочитай первым."),
-  t("get_overview", "Остаток в кассе, приход, расходы, прибыль, расчёт с каждым партнёром, число объектов по статусам, число ждущих предложений."),
+  t("get_overview", "Основная касса, бюджет на закуп, вся касса, приход, расходы, прибыль, расчёт с каждым партнёром (сколько вложил, сколько должны вернуть, сколько можно забрать), кошельки, число объектов по статусам, число ждущих предложений."),
   t("list_cash", "Записи кассы (расходы, «забрал себе», вложения). Новые сверху, по умолчанию 100.", { kind: { type: "string", enum: ["overhead", "draw", "contribution"] }, partner: PARTNER, date_from: S, date_to: S, search: S, limit: N }),
-  t("list_objects", "Объекты с приходом, расходом и статусом.", { status: { type: "string", enum: ["waiting", "working", "done", "cancelled"] }, search: S }),
+  t("list_objects", "Объекты с приходом, расходом, итогом, днями работы, заработком в день и статусом.", { status: { type: "string", enum: ["waiting", "working", "done", "cancelled"] }, search: S }),
   t("get_object", "Один объект со всеми движениями.", { id: S }, ["id"]),
   t("month_report", "Отчёт за месяц: приход, расходы, прибыль, вложения, взято себе, остаток на конец месяца и расчёт между партнёрами (накопительно).", { ym: { type: "string", description: "ГГГГ-ММ" } }, ["ym"]),
   t("list_pending_actions", "Предложения, которые ждут одобрения."),
   t("get_chat_history", "История чата (от старых к новым) со статусами предложений.", { limit: N, search: S }),
   t("send_chat_message", "Написать в чат приложения (вопрос, ответ, отчёт). Данные не меняет.", { content: S }, ["content"]),
-  t("propose_add_cash", "Предложить запись в кассу. kind: overhead (общий расход; можно привязать к объекту object_id), draw («забрал себе»), contribution («вложил»). Сумма: amount в сумах ИЛИ usd + rate. from_own_pocket=true только для overhead: расход оплачен своими деньгами партнёра (создаётся пара вложение+расход).", {
-    kind: { type: "string", enum: ["overhead", "draw", "contribution"] }, partner: PARTNER, amount: N, usd: N, rate: N, desc: S, object_id: S, from_own_pocket: { type: "boolean" }, message: MSG,
+  t("propose_add_cash", "Предложить запись в кассу. kind: overhead (общий расход; можно привязать к объекту object_id), draw («забрал себе», обязательно draw_from: contribution — в счёт возврата вложения, или profit_share — из доли прибыли; если партнёр не сказал, спроси), contribution («вложил»). Сумма: amount в сумах ИЛИ usd + rate. from_own_pocket=true только для overhead: расход оплачен своими деньгами партнёра (создаётся пара вложение+расход).", {
+    kind: { type: "string", enum: ["overhead", "draw", "contribution"] }, partner: PARTNER, amount: N, usd: N, rate: N, desc: S, object_id: S, from_own_pocket: { type: "boolean" }, draw_from: { type: "string", enum: ["contribution", "profit_share"] }, message: MSG,
   }, ["kind", "partner", "desc"]),
   t("propose_add_object_tx", "Предложить движение по объекту: income (приход от клиента) или expense (расход по объекту).", {
     object_id: S, type: { type: "string", enum: ["income", "expense"] }, amount: N, usd: N, rate: N, desc: S, partner: PARTNER, message: MSG,
@@ -213,7 +248,7 @@ export const TOOLS = [
   t("propose_stock_in", "Предложить приход на склад (закупку материала). Цена за единицу: price в сумах ИЛИ price_usd + rate. pay: cash (по умолчанию, расход из кассы), own (из своих денег партнёра: вложение+расход) или none (только склад, в кассу не вносить).", {
     material: S, unit: { type: "string", description: "м, м², шт, рул, кг, упак, л" }, qty: N, price: N, price_usd: N, rate: N, partner: PARTNER, pay: { type: "string", enum: ["cash", "own", "none"] }, message: MSG,
   }, ["material", "qty", "partner"]),
-  t("propose_stock_out", "Предложить списание материала со склада (ушло на объект). Сумма считается по средней цене. Объект необязателен.", { material: S, qty: N, object_id: S, partner: PARTNER, message: MSG }, ["material", "qty"]),
+  t("propose_stock_out", "Предложить расход со склада (материал ушёл на объект). Сумма считается по закупочной цене из Прайса (нет в прайсе — по средней цене закупа), объекту пишется расход, сумма переходит из основной кассы в бюджет на закуп. Объект указывай всегда, когда он известен. rate нужен, только если цена в прайсе в долларах.", { material: S, qty: N, object_id: S, partner: PARTNER, rate: N, message: MSG }, ["material", "qty"]),
   t("propose_update_record", "Предложить исправить запись по её key (из list_cash / get_object): можно менять desc, amount, usd, rate, partner. Для пары «из своих» меняются обе половины.", {
     key: S, desc: S, amount: N, usd: N, rate: N, partner: PARTNER, message: MSG,
   }, ["key"]),
@@ -247,8 +282,8 @@ const HANDLERS: Handlers = {
     const by: Record<string, number> = {};
     data.objects.forEach((o) => { by[o.status] = (by[o.status] || 0) + 1; });
     return {
-      currency: "UZS", cash_left: r2(m.left), clients_income: r2(m.clients), object_expenses: r2(m.objExp), overhead_expenses: r2(m.overhead),
-      contributions: r2(m.contrib), withdrawals: r2(m.draws), profit: r2(m.profit),
+      currency: "UZS", ...moneySummary(m),
+      money_note: "main_cash — основная касса (делится между партнёрами), purchase_budget — бюджет на закуп материала (не делится), cash_total = обе вместе. material_bought_from_main_cash — материал, купленный сверх бюджета: пока лежит на складе, не делится.",
       partners: { aziz: partnerStats("aziz", m), redvan: partnerStats("redvan", m) }, objects_by_status: by, objects_count: data.objects.length, pending_proposals: pend.length,
       wallets: walletBalances(data, extra),
       wallets_note: "Остатки по кошелькам: cash_uzs наличка сум, card_uzs карта сум, cash_usd наличка $, card_usd карта $ (доллары в долларах)." + (data.service?.startsTs ? "" : " Сверка остатков ещё не сделана: цифры по кошелькам примерные."),
@@ -275,7 +310,8 @@ const HANDLERS: Handlers = {
     if (a.search) xs = xs.filter((o) => String(o.name || "").toLowerCase().includes(String(a.search).toLowerCase()));
     return xs.map((o) => {
       const tx = txOf(o), inc = sumBy(tx, (x) => x.type === "income"), exp = sumBy(tx, (x) => x.type === "expense");
-      return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), client: o.client || "", client_phone: o.phone || "", address: o.addr || "", income: r2(inc), expenses: r2(exp), result: r2(inc - exp), locked: !!o.locked };
+      const dd = objDays(o, d.now());
+      return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), client: o.client || "", client_phone: o.phone || "", address: o.addr || "", income: r2(inc), expenses: r2(exp), result: r2(inc - exp), days: dd.n, days_manual: dd.manual, per_day: dd.n ? Math.round((inc - exp) / dd.n) : null, locked: !!o.locked };
     });
   },
 
@@ -284,8 +320,9 @@ const HANDLERS: Handlers = {
     const o = objects.find((x) => x.id === String(a.id));
     if (!o) throw new Error("объект не найден");
     const tx = txOf(o);
+    const inc = sumBy(tx, (x) => x.type === "income"), exp = sumBy(tx, (x) => x.type === "expense"), dd = objDays(o, d.now());
     return { id: o.id, name: o.name, type: o.type, status: o.status, partner: partnerOf(o.partner), client: o.client || "", client_phone: o.phone || "", address: o.addr || "", area: o.area || 0, date: o.date || "", note: o.note || "", locked: !!o.locked,
-      income: r2(sumBy(tx, (x) => x.type === "income")), expenses: r2(sumBy(tx, (x) => x.type === "expense")),
+      income: r2(inc), expenses: r2(exp), of_them_material_from_stock: r2(sumBy(tx, (x) => x.type === "expense" && isWO(x))), days: dd.n, days_manual: dd.manual, per_day: dd.n ? Math.round((inc - exp) / dd.n) : null,
       records: tx.filter((x) => x.type !== "info").map((x) => txItem(o, x)), notes: tx.filter((x) => x.type === "info").map((x) => x.desc) };
   },
 
@@ -296,11 +333,12 @@ const HANDLERS: Handlers = {
     const data = await loadAll(d), cum = calc(data, K);
     const inMonth = (ts: any) => ymOf(tsNum(ts)) === K;
     const tx = data.objects.flatMap(txOf).filter((x) => inMonth(x.ts)), cash = data.cashbox.filter((c) => inMonth(c.ts));
-    const inc = sumBy(tx, (x) => x.type === "income"), oe = sumBy(tx, (x) => x.type === "expense"), ov = sumBy(cash, (c) => c.type === "overhead");
+    const inc = sumBy(tx, (x) => x.type === "income"), oe = sumBy(tx, (x) => x.type === "expense"), ov = sumBy(cash, (c) => c.type === "overhead" && !isBuy(c) && !isWO(c));
+    const cwo = sumBy(cash, (c) => c.type === "overhead" && isWO(c)), wo = sumBy(tx, (x) => x.type === "expense" && isWO(x)) + cwo, buy = sumBy(cash, isBuy);
     return {
       month: ym, currency: "UZS",
-      month_totals: { clients_income: r2(inc), object_expenses: r2(oe), overhead_expenses: r2(ov), profit: r2(inc - oe - ov), contributions: r2(sumBy(cash, (c) => c.type === "contribution")), withdrawals: r2(sumBy(cash, (c) => c.type === "draw")) },
-      end_of_month_cumulative: { cash_left: r2(cum.left), profit: r2(cum.profit), partners: { aziz: partnerStats("aziz", cum), redvan: partnerStats("redvan", cum) } },
+      month_totals: { clients_income: r2(inc), object_expenses: r2(oe), of_them_material_from_stock: r2(wo), overhead_expenses: r2(ov), material_purchases: r2(buy), profit: r2(inc - oe - ov - cwo), contributions: r2(sumBy(cash, (c) => c.type === "contribution")), withdrawals: r2(sumBy(cash, (c) => c.type === "draw")) },
+      end_of_month_cumulative: { ...moneySummary(cum), partners: { aziz: partnerStats("aziz", cum), redvan: partnerStats("redvan", cum) } },
       cash_records: cash.sort((x, y) => tsNum(x.ts) - tsNum(y.ts)).map(cashItem),
     };
   },
@@ -332,7 +370,12 @@ const HANDLERS: Handlers = {
     if (!["overhead", "draw", "contribution"].includes(kind)) throw new Error("kind: overhead, draw или contribution");
     const partner = partnerOf(a.partner), desc = clean(a.desc), mo = money(a), now = d.now();
     if (!desc) throw new Error("desc: нужно описание");
-    const base = { ...mo, createdBy: "assistant", ts: now };
+    let vs: string | undefined;
+    if (kind === "draw") {
+      if (!["contribution", "profit_share"].includes(String(a.draw_from))) throw new Error("для «забрал себе» нужен draw_from: contribution (в счёт возврата вложения) или profit_share (из доли прибыли). Спроси партнёра, если он не сказал");
+      vs = a.draw_from === "contribution" ? "contrib" : "share";
+    }
+    const base = { ...mo, createdBy: "assistant", ts: now, ...(vs ? { vs } : {}) };
     const usdTxt = mo.usd ? ` ($${mo.usd} по ${fmt(mo.rate!)})` : "";
     const who = NAMES[partner];
     let objName = "", obj: Row | undefined;
@@ -352,7 +395,7 @@ const HANDLERS: Handlers = {
       return propose(d, c, `Расход из своих (${who}): ${desc} ${fmt(mo.amount)} сум${usdTxt}${objName ? ", объект «" + objName + "»" : ""}. Вложение и расход записываются вместе`, ops, a.message);
     }
     if (obj) return propose(d, c, `Расход по объекту «${objName}»: ${desc} ${fmt(mo.amount)} сум${usdTxt}, ${who}`, [{ op: "addTx", oid: obj.id, tx: { id: newId(d), type: "expense", desc, cat: "📝 Прочее", createdBy: partner, locked: false, ...mo, ts: now } }], a.message);
-    return propose(d, c, `${KIND_LABEL[kind][0].toUpperCase() + KIND_LABEL[kind].slice(1)} (${who}): ${desc} ${fmt(mo.amount)} сум${usdTxt}`, [{ op: "addCash", rec: { type: kind, desc, partner, cat: kind === "overhead" ? "📝 Прочее" : "", ...base } }], a.message);
+    return propose(d, c, `${KIND_LABEL[kind][0].toUpperCase() + KIND_LABEL[kind].slice(1)} (${who}): ${desc} ${fmt(mo.amount)} сум${usdTxt}${vs ? (vs === "contrib" ? ", в счёт возврата вложения" : ", из доли прибыли") : ""}`, [{ op: "addCash", rec: { type: kind, desc, partner, cat: kind === "overhead" ? "📝 Прочее" : "", ...base } }], a.message);
   },
 
   async propose_add_object_tx(a, c, d) {
@@ -394,13 +437,13 @@ const HANDLERS: Handlers = {
     const totalUsd = usd ? { usd: r2(qty * usd), rate } : {};
     const ops: Row[] = [{ op: "addStock", rec: { kind: "in", sid, ts: now, material, unit, qty, price: r2(price), sum, partner, src: pay, createdBy: "assistant", ...uf } }];
     const desc = `Закуп: ${material} ${qty} ${unit}`;
-    if (pay === "cash") ops.push({ op: "addCash", rec: { type: "overhead", desc, amount: sum, partner, cat: "📦 Закуп материала", createdBy: "assistant", ts: now + 1, stockId: sid, ...totalUsd } });
+    if (pay === "cash") ops.push({ op: "addCash", rec: { type: "overhead", desc, amount: sum, partner, cat: "📦 Закуп материала", createdBy: "assistant", ts: now + 1, stockId: sid, buy: true, ...totalUsd } });
     if (pay === "own") {
       const pairId = "p" + newId(d);
       ops.push({ op: "addCash", rec: { type: "contribution", desc: "Вложил для: " + desc, amount: sum, partner, cat: "", createdBy: "assistant", ts: now + 1, pairId, stockId: sid, ...totalUsd } });
-      ops.push({ op: "addCash", rec: { type: "overhead", desc, amount: sum, partner, cat: "📦 Закуп материала", createdBy: "assistant", ts: now + 2, pairId, stockId: sid, ...totalUsd } });
+      ops.push({ op: "addCash", rec: { type: "overhead", desc, amount: sum, partner, cat: "📦 Закуп материала", createdBy: "assistant", ts: now + 2, pairId, stockId: sid, buy: true, ...totalUsd } });
     }
-    const how = pay === "cash" ? "расход из кассы" : pay === "own" ? `из своих (${NAMES[partner]}), вложение и расход вместе` : "в кассу не вносится";
+    const how = pay === "cash" ? "из кассы (бюджет на закуп)" : pay === "own" ? `из своих (${NAMES[partner]}), вложение и расход вместе` : "в кассу не вносится";
     return propose(d, c, `Приход на склад: ${material} ${qty} ${unit} × ${fmt(price)}${usd ? ` ($${usd} по ${fmt(rate!)})` : ""} = ${fmt(sum)} сум, ${how}`, ops, a.message);
   },
 
@@ -408,14 +451,28 @@ const HANDLERS: Handlers = {
     const qty = r3(num(a.qty)), key = matKey(a.material);
     if (!key) throw new Error("material: нужно название");
     if (!(qty > 0)) throw new Error("qty: нужно число больше нуля");
-    const e = stockModel(await loadStock(d)).find((x) => x.key === key);
-    if (!e) throw new Error("такого материала на складе нет");
+    const [list, all] = await Promise.all([loadStock(d), loadAll(d)]);
+    const e = stockModel(list.concat(svcRows(all.service).filter((r) => r.kind === "price"))).find((x) => x.key === key);
+    if (!e || !(e.in_qty > 0)) throw new Error("такого материала на складе нет");
     if (qty > e.left) throw new Error(`на складе только ${e.left} ${e.unit}`);
-    let objectId: string | undefined, objectName: string | undefined;
-    if (a.object_id) { const o = (await loadAll(d)).objects.find((x) => x.id === String(a.object_id)); if (!o) throw new Error("объект не найден"); objectId = o.id; objectName = o.name; }
-    const sum = Math.round(qty * e.avg_price);
-    const rec = { kind: "out", sid: "s" + newId(d), ts: d.now(), material: e.name, unit: e.unit, qty, price: e.avg_price, sum, partner: partnerOf(a.partner), createdBy: "assistant", ...(objectId ? { objectId, objectName } : {}) };
-    return propose(d, c, `Списание со склада: ${e.name} ${qty} ${e.unit} по ${fmt(e.avg_price)} = ${fmt(sum)} сум${objectName ? ", объект «" + objectName + "»" : ""}`, [{ op: "addStock", rec }], a.message);
+    let o: Row | undefined;
+    if (a.object_id) { o = all.objects.find((x) => x.id === String(a.object_id)); if (!o) throw new Error("объект не найден"); if (o.locked) throw new Error("объект заблокирован"); }
+    // Цена как в приложении: закупочная цена из Прайса, иначе средняя цена закупа
+    let price = e.avg_price, from = "средняя цена закупа";
+    const pl = e.price_list;
+    if (pl && pl.price > 0) {
+      if (pl.currency === "USD") { const rate = num(a.rate) || num(e.last_purchase?.rate); if (rate > 0) { price = pl.price * rate; from = `прайс $${pl.price} по ${fmt(rate)}`; } }
+      else { price = pl.price; from = "прайс"; }
+    }
+    const sum = Math.round(qty * price), sid = "s" + newId(d), now = d.now(), partner = partnerOf(a.partner || o?.partner);
+    const name = `${e.name} ${qty} ${e.unit}`.trim();
+    const rec = { kind: "out", sid, ts: now, material: e.name, unit: e.unit, qty, price: r2(price), sum, partner, createdBy: "assistant", ...(o ? { objectId: o.id, objectName: o.name } : {}) };
+    const ops: Row[] = [{ op: "addStock", rec }];
+    if (sum > 0) {
+      if (o) ops.push({ op: "addTx", oid: o.id, tx: { id: newId(d), ts: now + 1, desc: "Со склада: " + name, amount: sum, type: "expense", cat: "📦 Материал (склад)", createdBy: partner, locked: false, fromStock: true, stockId: sid } });
+      else ops.push({ op: "addCash", rec: { type: "overhead", desc: "Списание со склада: " + name, amount: sum, partner, cat: "📦 Материал (склад)", createdBy: "assistant", ts: now + 1, fromStock: true, stockId: sid } });
+    }
+    return propose(d, c, `Расход со склада: ${name} × ${fmt(r2(price))} (${from}) = ${fmt(sum)} сум${o ? ", объект «" + o.name + "»" : ""}. Сумма переходит из основной кассы в бюджет на закуп`, ops, a.message);
   },
 
   async propose_update_record(a, c, d) {

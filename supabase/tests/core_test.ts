@@ -85,14 +85,14 @@ check('декодер Firestore', d.id === 'abc' && d.n === 5 && d.t[0].amount =
   r = await call('POST', '/', { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_overview', arguments: {} } }, { authorization: 'Bearer ' + MT });
   const ov = JSON.parse(r.j.result.content[0].text);
   // клиенты 1 000 000, расход объекта 200 000, общий 100 000, вложил 500 000, взял 700 000 → остаток 500 000, прибыль 700 000
-  check('MCP overview: остаток и прибыль как в приложении', ov.cash_left === 500000 && ov.profit === 700000, JSON.stringify(ov));
+  check('MCP overview: остаток и прибыль как в приложении', ov.cash_total === 500000 && ov.main_cash === 500000 && ov.purchase_budget === 0 && ov.profit === 700000, JSON.stringify(ov));
   check('MCP overview: песочница не считается', ov.clients_income === 1000000);
-  check('MCP overview: расчёт Азиза (доля 350 000 + вложил 500 000 − взял 700 000 = 150 000)', ov.partners.aziz.owed === 150000 && ov.partners.aziz.contribution_returned === 500000 && ov.partners.aziz.contribution_left_to_return === 0 && ov.partners.aziz.taken_from_profit_share === 200000, JSON.stringify(ov.partners.aziz));
+  check('MCP overview: расчёт Азиза (доля 350 000 + вложил 500 000 − взял 700 000 = 150 000)', ov.partners.aziz.owed === 150000 && ov.partners.aziz.contribution_returned === 0 && ov.partners.aziz.contribution_left_to_return === 500000 && ov.partners.aziz.taken_from_profit_share === 700000, JSON.stringify(ov.partners.aziz));
   check('MCP overview: расчёт Редвана (доля 350 000)', ov.partners.redvan.owed === 350000);
   // n8n: простой HTTP тем же токеном (разные способы передачи)
   r = await call('GET', '/tools', undefined, { 'x-ar-token': MT }); check('HTTP /tools (заголовок x-ar-token)', r.j.tools.length === TOOLS.length);
   r = await call('POST', '/call?token=' + MT, { tool: 'month_report', arguments: { ym: '2026-11' } });
-  check('HTTP /call (токен в адресе): отчёт за месяц', r.j.ok && r.j.result.month_totals.profit === 700000 && r.j.result.end_of_month_cumulative.cash_left === 500000, JSON.stringify(r.j).slice(0, 300));
+  check('HTTP /call (токен в адресе): отчёт за месяц', r.j.ok && r.j.result.month_totals.profit === 700000 && r.j.result.end_of_month_cumulative.main_cash === 500000, JSON.stringify(r.j).slice(0, 300));
   r = await call('POST', '/call', { tool: 'get_overview' }, { 'x-ar-token': 'arm_bad' }); check('чужой токен отклонён', r.status === 401);
   r = await call('POST', '/call', { tool: 'get_overview' }, A); check('токен устройства не открывает MCP', r.status === 401);
   // предложения
@@ -119,7 +119,7 @@ check('декодер Firestore', d.id === 'abc' && d.n === 5 && d.t[0].amount =
   r = await call('POST', '/call', { tool: 'propose_stock_in', arguments: { material: 'Кольцо', qty: 10, partner: 'aziz' } }, { 'x-ar-token': MT }); check('приход без цены отклонён', !r.j.ok && /price/.test(r.j.error), JSON.stringify(r.j));
   r = await call('POST', '/call', { tool: 'propose_stock_out', arguments: { material: 'багет', qty: 500 } }, { 'x-ar-token': MT }); check('списание больше остатка отклонено', !r.j.ok && /480/.test(r.j.error), JSON.stringify(r.j));
   r = await call('POST', '/call', { tool: 'propose_stock_out', arguments: { material: 'Багет', qty: 80, object_id: 'o1', partner: 'redvan' } }, { 'x-ar-token': MT });
-  check('списание по средней цене на объект, кассу не трогает', r.j.ok && tables.ar_actions.at(-1).ops.length === 1 && tables.ar_actions.at(-1).ops[0].rec.sum === 260800 && tables.ar_actions.at(-1).ops[0].rec.objectName === 'Квартира', JSON.stringify(tables.ar_actions.at(-1).ops));
+  check('расход со склада: по средней цене (нет в прайсе), на объект пишется расход «со склада»', r.j.ok && tables.ar_actions.at(-1).ops.length === 2 && tables.ar_actions.at(-1).ops[0].rec.sum === 260800 && tables.ar_actions.at(-1).ops[0].rec.objectName === 'Квартира' && tables.ar_actions.at(-1).ops[1].op === 'addTx' && tables.ar_actions.at(-1).ops[1].tx.fromStock === true && tables.ar_actions.at(-1).ops[1].tx.amount === 260800, JSON.stringify(tables.ar_actions.at(-1).ops));
   r = await call('POST', '/call', { tool: 'propose_delete', arguments: { keys: ['o:o1:2'] } }, { 'x-ar-token': MT });
   check('предложение удалить расход объекта', r.j.ok && tables.ar_actions.at(-1).ops[0].op === 'removeTx' && tables.ar_actions.at(-1).ops[0].oid === 'o1', JSON.stringify(r.j));
   // приложение: чат и одобрение
@@ -237,6 +237,34 @@ check('декодер Firestore', d.id === 'abc' && d.n === 5 && d.t[0].amount =
     check('служебная запись: обмен $200 → сумы учтён', w.cash_usd === -200 && w.cash_uzs === 100000 + 2400000, JSON.stringify(w));
     check('служебная запись: прайс виден как price', rows.some((r: any) => r.kind === 'price' && r.material === 'Багет'), JSON.stringify(rows));
     check('без служебной записи пусто', svcRows(null).length === 0);
+  }
+  // ── v5.27: две кассы, закуп, расход со склада, «забрал себе» в счёт вложения, перенос на объект (как в приложении) ──
+  {
+    const MT = (await call('POST', '/tokens/create', { name: 'v527' }, A)).j.token;
+    const o1 = FS.objects[0];
+    o1.transactions.push({ id: 3, ts: T, type: 'income', amount: 1000000, desc: 'Расчёт', createdBy: 'aziz' });
+    o1.transactions.push({ id: 4, ts: T, type: 'expense', amount: 50000, desc: 'Бензин (перенесён)', createdBy: 'aziz', movedFrom: 'c6' });
+    o1.transactions.push({ id: 5, ts: T, type: 'expense', amount: 300000, desc: 'Со склада: Багет', cat: '📦 Материал (склад)', createdBy: 'redvan', fromStock: true, stockId: 'sW' });
+    FS.cashbox.push({ id: 'c4', type: 'overhead', desc: 'Закуп: Багет', amount: 300000, partner: 'redvan', cat: '📦 Закуп материала', stockId: 'sA', buy: true, ts: T });
+    FS.cashbox.push({ id: 'c5', type: 'draw', desc: 'Вернул вложение', amount: 100000, partner: 'aziz', vs: 'contrib', ts: T });
+    FS.cashbox.push({ id: 'c6', type: 'overhead', desc: 'Бензин', amount: 50000, partner: 'aziz', ts: T, movedTo: 'o1' });
+    FS.cashbox.push({ id: 'c7', type: 'overhead', desc: 'Списание со склада: Площадка', amount: 100000, partner: 'redvan', cat: '📦 Материал (склад)', fromStock: true, stockId: 'sX', ts: T });
+    const r2 = await call('POST', '/call', { tool: 'get_overview', arguments: {} }, { 'x-ar-token': MT });
+    const v = r2.j.result; if (!v) console.log('OVERVIEW', JSON.stringify(r2.j));
+    // клиенты 2 000 000; расходы объекта 550 000 (из них со склада 300 000); общие 100 000; закуп 300 000; со склада без объекта 100 000; вложил 500 000; взял 800 000
+    check('v5.27: прибыль 1 250 000', v.profit === 1250000, JSON.stringify(v));
+    check('v5.27: вся касса 1 050 000, бюджет 100 000, основная 950 000', v.cash_total === 1050000 && v.purchase_budget === 100000 && v.main_cash === 950000, JSON.stringify(v));
+    check('v5.27: Азиз должен получить 325 000, вернули вложений 100 000', v.partners.aziz.owed === 325000 && v.partners.aziz.contribution_returned === 100000 && v.partners.aziz.contribution_left_to_return === 400000, JSON.stringify(v.partners.aziz));
+    check('v5.27: доли партнёров вместе = основная касса', v.partners.aziz.owed + v.partners.redvan.owed === v.main_cash, JSON.stringify(v.partners));
+    check('v5.27: кошелёк налички = вся касса (склад деньги не двигает)', v.wallets.cash_uzs === 1050000, JSON.stringify(v.wallets));
+    const lc = (await call('POST', '/call', { tool: 'list_cash', arguments: {} }, { 'x-ar-token': MT })).j.result;
+    check('v5.27: перенесённая на объект запись в кассе не показывается', !lc.records.some((x: any) => x.key === 'c:c6') && lc.records.find((x: any) => x.key === 'c:c5').draw_from === 'contribution', JSON.stringify(lc.records.slice(0, 3)));
+    let rr = await call('POST', '/call', { tool: 'propose_add_cash', arguments: { kind: 'draw', partner: 'aziz', amount: 100000, desc: 'забрал' } }, { 'x-ar-token': MT });
+    check('v5.27: «забрал себе» без пометки отклонён с вопросом', !rr.j.ok && /draw_from/.test(rr.j.error), JSON.stringify(rr.j));
+    rr = await call('POST', '/call', { tool: 'propose_add_cash', arguments: { kind: 'draw', partner: 'aziz', amount: 100000, desc: 'забрал', draw_from: 'contribution' } }, { 'x-ar-token': MT });
+    check('v5.27: «забрал себе» в счёт вложения пишет vs: contrib', rr.j.ok && tables.ar_actions.at(-1).ops[0].rec.vs === 'contrib', JSON.stringify(tables.ar_actions.at(-1).ops));
+    const lo = (await call('POST', '/call', { tool: 'list_objects', arguments: {} }, { 'x-ar-token': MT })).j.result;
+    check('v5.27: у объекта есть дни и заработок в день', lo[0].days >= 1 && typeof lo[0].per_day === 'number', JSON.stringify(lo[0]));
   }
   console.log(fails ? 'CORE FAILED ' + fails : 'ALL CORE TESTS PASSED'); process.exit(fails ? 1 : 0);
 })();
