@@ -1086,7 +1086,7 @@ const svcLog = () => Array.isArray(svcDoc().log) ? svcDoc().log : [];
 function logAdd(e){
   const rec = { id: 'l' + newId(), ts: Date.now(), by: S.me, dev: devLabel(), ...e };
   try {
-    const pr = adapter && adapter.svc ? adapter.svc(cur => ({ log: [rec, ...(cur.log || [])].slice(0, 1500) })) : null;
+    const pr = adapter && adapter.svc ? adapter.svc(cur => ({ log: [rec, ...(cur.log || [])].slice(0, 600) })) : null;
     if(pr && pr.catch) pr.catch(err => console.warn('журнал не записан', err));
   } catch(err){ console.warn('журнал не записан', err); }
 }
