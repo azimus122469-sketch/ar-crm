@@ -481,6 +481,26 @@ html.dark .tabbar button.on svg{background:#2A313A}
 .pcn b{font-weight:600;overflow-wrap:anywhere}
 .pcs{text-align:right;font-weight:600}
 .pcr .in{padding:10px}
+/* облегчённый вид */
+.aib{position:relative}
+.aib svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.aib .bdg{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;line-height:16px;text-align:center;padding:0 4px}
+.card{box-shadow:none}
+.dg,.obj,.kpi,.sgrid,.banner,.nudge{box-shadow:none}
+#entry{gap:10px}
+.more{background:transparent;padding:0}
+.more summary{padding:4px 2px}
+.b-side>.card{flex-basis:100%}
+.b-side{overflow:visible;margin:0;padding:0}
+.wg{margin:0 0 10px}
+.wacts{display:flex;gap:22px;margin-top:8px}
+.wacts .btn3{padding:4px 0}
+.feedh{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0}
+.day{font-weight:600;font-size:13px;color:var(--soft);margin:16px 6px 6px}
+.ic{width:34px;height:34px;border-radius:12px}
+.ic svg{width:17px;height:17px}
+.top .bal{font-size:30px}
+.wg .wt:only-child{grid-column:1/-1}
 /* живость: короткие плавные переходы, без цвета и без шума */
 @keyframes arUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @keyframes arFade{from{opacity:0}to{opacity:1}}
@@ -515,7 +535,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
       <div class="bal" id="bal">—</div>
     </div>
     <div class="me">
-      <div class="mer"><button class="vbtn" id="viewBtn" data-act="viewToggle" aria-label="Вид: ПК или мобильная"></button><button class="bd" id="meBtn" data-act="goMore" aria-label="Кто работает"></button></div>
+      <div class="mer"><button class="bd aib" data-act="tab" data-t="ai" aria-label="Помощник"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/></svg><span class="bdg" id="ai-badge" hidden></span></button><button class="bd" id="meBtn" data-act="goMore" aria-label="Кто работает"></button></div>
       <div class="conn" id="conn"></div>
     </div>
   </header>
@@ -539,11 +559,11 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
         </div>
         <input class="in" id="entry-text" placeholder="425 тыс материалы  ·  или  50$ клей" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
         <div class="ratebox" id="rate-row" hidden><span class="hint">Курс, сум за $1</span><input class="in" id="entry-rate" inputmode="numeric" autocomplete="off" placeholder="например 12 000"></div>
-        <div class="prev" id="preview"></div>
-        <select class="in" id="entry-obj" aria-label="К объекту"></select>
+        <div class="prev" id="preview" hidden></div>
         <details class="more" id="entry-more">
-          <summary><span>Откуда и когда</span><b id="entry-sum"></b></summary>
+          <summary><span>Подробности</span><b id="entry-sum"></b></summary>
           <div class="col more-in">
+            <select class="in" id="entry-obj" aria-label="К объекту"></select>
             <div class="seg" id="entry-src">
               <button data-act="src" data-s="cash">Из кассы</button>
               <button data-act="src" data-s="own">Из своих</button>
@@ -556,11 +576,11 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
       </div>
       </div>
       <aside class="b-side" aria-label="Сводка">
-        <div class="card" id="hero" hidden></div>
         <div class="card" id="wallets" hidden></div>
       </aside>
       <div class="b-feed">
-        <input class="in" id="feed-q" placeholder="Поиск по записям" autocomplete="off" aria-label="Поиск по записям">
+        <div class="feedh"><span class="lbl">Записи</span><button class="btn3" data-act="findToggle">Поиск</button></div>
+        <input class="in" id="feed-q" placeholder="Поиск по записям" autocomplete="off" aria-label="Поиск по записям" hidden>
         <div id="feed"></div>
       </div>
      </div>
@@ -585,6 +605,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
       <div class="seg" id="st-view" style="margin-bottom:12px">
         <button data-act="stView" data-v="left">Остатки</button>
         <button data-act="stView" data-v="journal">Журнал</button>
+        <button data-act="stView" data-v="price">Прайс</button>
       </div>
       <div class="two" id="st-btns" style="margin-bottom:12px">
         <button class="btn" data-act="stOpen" data-k="in">+ Приход</button>
@@ -616,13 +637,10 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
       </div>
       <div class="hint" id="st-err" hidden style="color:var(--red);margin-bottom:10px"></div>
       <div id="st-body"></div>
+      <div id="tab-smeta" hidden><div class="hint" id="sm-err" hidden></div><div id="sm-body"></div></div>
     </section>
 
-    <section class="tab" id="tab-smeta">
-      <h2 class="h">Прайс закупки</h2>
-      <div class="hint" id="sm-err" hidden style="color:var(--red);margin-bottom:10px"></div>
-      <div id="sm-body"></div>
-    </section>
+
 
     <section class="tab" id="tab-sum">
       <h2 class="h">Итоги</h2>
@@ -700,7 +718,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.24</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.25</div>
       </div>
     </section>
   </main>
@@ -709,9 +727,9 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
     <button data-act="tab" data-t="book" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Тетрадь</button>
     <button data-act="tab" data-t="obj"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg>Объекты</button>
     <button data-act="tab" data-t="stock"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-6h8v6M8 14h8"/></svg>Склад</button>
-    <button data-act="tab" data-t="smeta"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Прайс</button>
+    
     <button data-act="tab" data-t="sum"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Итоги</button>
-    <button data-act="tab" data-t="ai"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></svg>Помощник<span class="bdg" id="ai-badge" hidden></span></button>
+    
     <button data-act="tab" data-t="more"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>Ещё</button>
   </div></nav>
 </div>
@@ -1063,7 +1081,7 @@ function updateHeader(){
   $('#meBtn').title = NAMES[S.me];
   const c = $('#conn');
   c.className = 'conn' + (S.conn === 'err' || S.conn === 'off' ? ' err' : '');
-  c.innerHTML = S.conn === 'demo' ? '<span class="demo-tag">демо</span>' : S.conn === 'ok' ? 'связь есть' : S.conn === 'off' ? 'офлайн' : S.conn === 'err' ? 'нет связи' : 'загрузка…';
+  c.innerHTML = S.conn === 'demo' ? '<span class="demo-tag">демо</span>' : S.conn === 'ok' ? '' : S.conn === 'off' ? 'офлайн' : S.conn === 'err' ? 'нет связи' : 'загрузка…';
   const bn = $('#banner');
   if(S.conn === 'demo'){ bn.hidden = false; bn.className = 'banner'; bn.textContent = 'Демо: данные для примера. В базу ничего не записывается.'; }
   else if(S.conn === 'err'){ bn.hidden = false; bn.className = 'banner err'; bn.textContent = S.connMsg || 'Нет связи с базой.'; }
@@ -1142,14 +1160,15 @@ function updateWallets(){
   const usdBal = b.cash_usd + b.card_usd, total = b.cash_uzs + b.card_uzs + usdBal * rate;
   const sp = spendSplit(ymOf(Date.now())), ex = exchList(), avg = avgUsdCost();
   const fxAll = ex.reduce((a, x) => { const d = exchFx(x); return d === null ? a : a + d; }, 0), fxN = ex.filter(x => exchFx(x) !== null).length;
-  const html = `<div class="hero-h"><span>Где лежат деньги</span><span>${S.wf ? '' : 'нажми, чтобы отфильтровать'}</span></div>
-    <div class="wg">${WALLETS.map(w => `<button class="wt ${S.wf === w.id ? 'on' : ''}" data-act="wfilter" data-w="${w.id}"><span>${w.name}</span><b class="${b[w.id] < -0.005 ? 'neg' : ''}">${w.cur === 'USD' ? '$' + fmt2(b[w.id]) : fmt(b[w.id])}</b></button>`).join('')}</div>
-    <div class="wl">Всего ≈ <b>${usdBal && !rate ? 'нужен курс доллара' : fmt(total) + ' сум'}</b>${usdBal && rate ? ' (доллар по ' + fmt(rate) + ')' : ''}</div>
-    <div class="wl">За этот месяц потрачено: наличкой <b>${fmt(sp.cash)}</b> · с карты <b>${fmt(sp.card)}</b></div>
-    ${ex.length ? `<div class="wl">${avg ? 'Средний курс покупки $: <b>' + fmt(avg) + '</b>' : ''}${fxN ? (avg ? ' · ' : '') + 'курсовая разница: <b>' + fxTxt(fxAll) + ' сум</b>' : ''}</div>` : ''}
-    ${hasStart ? '' : '<div class="wl">Нажми «Сверка» и впиши, сколько реально лежит в каждом кошельке. Тогда цифры станут точными.</div>'}
-    ${S.wf ? `<div class="wl">Показаны записи: <b>${walletById(S.wf).name}</b> <button class="btn3" data-act="wfilter" data-w="${S.wf}" style="padding:0 0 0 6px">Сбросить</button></div>` : ''}
-    <div class="two" style="margin-top:10px"><button class="btn2" data-act="exOpen">Обмен</button><button class="btn2" data-act="rcOpen">Сверка</button></div>`;
+  const m = calc(), own = ['aziz', 'redvan'].map(p => partnerStats(p, m).owed);
+  const shown = WALLETS.filter(w => S.wmore || w.id === 'cash_uzs' || w.id === S.wf || Math.abs(b[w.id]) > 0.005);
+  const html = `<div class="wg">${shown.map(w => `<button class="wt ${S.wf === w.id ? 'on' : ''}" data-act="wfilter" data-w="${w.id}"><span>${w.name}</span><b class="${b[w.id] < -0.005 ? 'neg' : ''}">${w.cur === 'USD' ? '$' + fmt2(b[w.id]) : fmt(b[w.id])}</b></button>`).join('')}</div>
+    <div class="wl">Азиз получает <b class="${own[0] < 0 ? 'neg' : ''}">${fmt(own[0])}</b> · Редван <b class="${own[1] < 0 ? 'neg' : ''}">${fmt(own[1])}</b></div>
+    ${S.wmore ? `<div class="wl">Всего ≈ <b>${usdBal && !rate ? 'нужен курс доллара' : fmt(total) + ' сум'}</b>${usdBal && rate ? ' (доллар по ' + fmt(rate) + ')' : ''}</div>
+    <div class="wl">В этом месяце потрачено: наличкой <b>${fmt(sp.cash)}</b> · с карты <b>${fmt(sp.card)}</b></div>
+    ${ex.length ? `<div class="wl">${avg ? 'Средний курс покупки $: <b>' + fmt(avg) + '</b>' : ''}${fxN ? (avg ? ' · ' : '') + 'курсовая разница: <b>' + fxTxt(fxAll) + ' сум</b>' : ''}</div>` : ''}` : ''}
+    ${hasStart ? '' : '<div class="wl">Остатки кошельков примерные, пока не сделана «Сверка».</div>'}
+    <div class="wacts"><button class="btn3" data-act="exOpen">Обмен</button><button class="btn3" data-act="rcOpen">Сверка</button><button class="btn3" data-act="wmore">${S.wmore ? 'Свернуть' : 'Подробнее'}</button></div>`;
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
 // — сверка: впиши реальные остатки, приложение подберёт стартовые —
@@ -1251,14 +1270,14 @@ function feedItems(){
     const plus = c.type === 'contribution';
     const own = c.pairId ? ' · из своих' : '';
     items.push({ key: 'c:' + c.id, ts: tsNum(c.ts), partner: partnerOf(c.partner), desc: c.desc, amount: Number(c.amount) || 0, plus,
-      tag: (KIND_LABEL[c.type] || '') + (c.cat ? ' · ' + stripEmoji(c.cat) : '') + own + usdTag(c) + (c.wallet ? ' · ' + walletById(c.wallet).short : ''),
+      tag: (KIND_LABEL[c.type] || '') + (c.cat ? ' · ' + stripEmoji(c.cat) : '') + own + usdTag(c) + (c.wallet && c.wallet !== 'cash_uzs' ? ' · ' + walletById(c.wallet).short : ''),
       src: 'cash', id: c.id, rec: c, by: c.createdBy, editedBy: c.editedBy, editedTs: tsNum(c.editedTs) });
   });
   realObjects().forEach(o => txOf(o).forEach(t => {
     if(t.type === 'info' || !t.ts) return;
     const plus = t.type === 'income';
     items.push({ key: 'o:' + o.id + ':' + t.id, ts: Number(t.ts), partner: partnerOf(t.createdBy || o.partner), desc: t.desc, amount: Number(t.amount) || 0, plus,
-      tag: (plus ? 'приход' : 'расход') + ' · ' + o.name + (t.pairId ? ' · из своих' : '') + usdTag(t) + (t.wallet ? ' · ' + walletById(t.wallet).short : ''),
+      tag: (plus ? 'приход' : 'расход') + ' · ' + o.name + (t.pairId ? ' · из своих' : '') + usdTag(t) + (t.wallet && t.wallet !== 'cash_uzs' ? ' · ' + walletById(t.wallet).short : ''),
       src: 'tx', id: t.id, oid: o.id, rec: t, locked: !!(t.locked || o.locked), by: t.createdBy, editedBy: t.editedBy, editedTs: tsNum(t.editedTs) });
   }));
   exchList().forEach(x => {
@@ -1305,11 +1324,11 @@ function updateFeed(){
   let html = '', last = '', open = false;
   shown.forEach(it => {
     const k = dayKey(it.ts);
-    if(k !== last){ if(open) html += '</div>'; html += `<div class="day">${dayTitle(it.ts)}<span class="hint">${weekday(it.ts)} · итог дня <b class="num">${signed(dayNet[k], dayNet[k] >= 0)}</b></span></div><div class="dg">`; open = true; last = k; }
+    if(k !== last){ if(open) html += '</div>'; html += `<div class="day">${dayTitle(it.ts)}<span class="num">${signed(dayNet[k], dayNet[k] >= 0)}</span></div><div class="dg">`; open = true; last = k; }
     const isOpen = S.openRow === it.key;
     html += `<div class="row ${isOpen ? 'open' : ''}" data-act="row" data-key="${esc(it.key)}">
       ${feedIcon(it)}
-      <div class="rb"><div class="rd">${esc(it.desc)}</div><div class="rt">${esc(it.tag)}</div>${sigLine(it)}
+      <div class="rb"><div class="rd">${esc(it.desc)}</div><div class="rt">${esc(it.tag)}</div>
         <div class="acts"><div class="sig" style="margin-bottom:4px">Внёс: ${esc(actor(it.by) || '—')} · ${dtm(it.ts)}</div>${it.locked ? '<span class="rt">Заблокировано</span>' : `<button class="link-ed" data-act="editItem" data-key="${esc(it.key)}">Изменить</button><button class="link-del" data-act="delItem" data-key="${esc(it.key)}">Удалить</button>`}</div></div>
       <div class="ra ${it.plus ? 'pos' : ''}">${it.exch ? '⇄' : signed(it.amount, it.plus)}</div></div>`;
   });
@@ -1362,7 +1381,8 @@ function updateEntry(){
   // дата: пока её не трогали, всегда сегодня (даже если приложение не закрывали с вечера)
   const edt = $('#entry-date'); edt.min = minBackDate(); edt.max = dayKey(Date.now()); if(!edt.value || !S.entryDateSet) edt.value = dayKey(Date.now());
   const back = edt.value < dayKey(Date.now());
-  $('#entry-sum').textContent = [kind === 'overhead' && src === 'own' ? 'из своих' : '', walletById(wallet).short, back ? 'за ' + edt.value.split('-').reverse().slice(0, 2).join('.') : 'сегодня'].filter(Boolean).join(' · ');
+  const objSel = S.entry.objectId && kind === 'overhead' ? (realObjects().find(o => o.id === S.entry.objectId) || {}).name : '';
+  $('#entry-sum').textContent = [objSel,kind === 'overhead' && src === 'own' ? 'из своих' : '', walletById(wallet).short, back ? 'за ' + edt.value.split('-').reverse().slice(0, 2).join('.') : 'сегодня'].filter(Boolean).join(' · ');
   const ew = $('#entry-wal'); const ewh = WALLETS.map(w => `<button data-act="ewal" data-w="${w.id}" class="${wallet === w.id ? 'on' : ''}">${w.short}</button>`).join('');
   if(ew.dataset.h !== ewh){ ew.innerHTML = ewh; ew.dataset.h = ewh; }
   renderPT($('#entry-pt'), partner, 'ept');
@@ -1374,10 +1394,8 @@ function updateEntry(){
   rr.hidden = !(p && p.dollars);
   if(!rr.hidden && document.activeElement !== ri) ri.value = S.rate ? fmt(S.rate) : '';
   const prev = $('#preview'), go = $('#entry-go');
-  if(!p){
-    prev.innerHTML = '<span class="hint">Пиши как в тетради: сумма и за что. Например: «425 тыс материалы» или «50$ клей»</span>';
-    go.disabled = true; return;
-  }
+  prev.hidden = !p;
+  if(!p){ prev.innerHTML = ''; go.disabled = true; return; }
   const bits = [];
   bits.push(`<b>${LET[partner]}</b>`);
   bits.push(p.amount ? money(p.amount) : '<span class="warn">сумма?</span>');
@@ -2191,8 +2209,10 @@ function stockRead(){
 function updateStock(){
   const st = S.stk;
   $$('#st-view button').forEach(b => b.classList.toggle('on', b.dataset.v === st.view));
-  $('#st-btns').hidden = st.open;
-  $('#st-form').hidden = !st.open;
+  const price = st.view === 'price';
+  $('#tab-smeta').hidden = !price; $('#st-body').hidden = price;
+  $('#st-btns').hidden = st.open || price;
+  $('#st-form').hidden = !st.open || price;
   const er = $('#st-err'); er.hidden = !S.stockErr; er.textContent = S.stockErr ? 'Склад не загрузился: ' + S.stockErr + ' Для склада нужна коллекция «stock» (правила Firestore).' : '';
   if(st.open){
     const out = st.kind === 'out';
@@ -2232,6 +2252,7 @@ function updateStock(){
     $('#st-prev').innerHTML = (!nm.value && !$('#st-qty').value) ? '<span class="hint">Заполни поля. Сумма и остаток посчитаются сами.</span>' : R.html;
     $('#st-go').disabled = !R.ok;
   }
+  if(price) return;
   // список
   const body = $('#st-body');
   if(st.view === 'left'){
@@ -2652,7 +2673,7 @@ const ACT = {
   mep: el => { S.me = el.dataset.p; LS.set('ar_pill', S.me); S.entry.partner = null; updateAll(); toast('Работает ' + NAMES[S.me]); },
   changePin: openPinSheet, pinSave, bioToggle,
   logout: () => { if(!confirm('Выйти? В следующий раз приложение спросит код.')) return; LS.del('ar_in'); location.reload(); },
-  stView: el => { S.stk.view = el.dataset.v; updateStock(); },
+  stView: el => { S.stk.view = el.dataset.v; updateStock(); if(S.stk.view === 'price') updateSmeta(true); },
   stOpen: el => stockOpen(el.dataset.k),
   stClose: () => { S.stk.open = false; updateStock(); },
   stCur: el => { S.stk.cur = el.dataset.c; updateStock(); },
@@ -2666,6 +2687,8 @@ const ACT = {
   moreOpen: () => { const d = $('#entry-more'); d.open = true; d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   ewal: el => { S.entry.wallet = el.dataset.w; LS.set('ar_wallet', el.dataset.w); updateEntry(); },
   wfilter: el => { S.wf = S.wf === el.dataset.w ? null : el.dataset.w; S.feedN = 60; updateWallets(); updateFeed(); },
+  wmore: () => { S.wmore = !S.wmore; updateWallets(); },
+  findToggle: () => { const f = $('#feed-q'); f.hidden = !f.hidden; if(f.hidden){ f.value = ''; S.q = ''; updateFeed(); } else f.focus(); },
   exOpen: () => openExch(''), rcOpen: openRecon, rcSave: saveRecon, exSave: saveExch, exDel: delExch,
   exW: el => { readEx(); S.ex[el.dataset.k] = el.dataset.w; drawEx(); },
   stMin: el => stockSaveMin(el.dataset.key),
@@ -2728,7 +2751,7 @@ $('#ai-file').addEventListener('change', async e => {
 });
 $('#st-unit').addEventListener('change', e => { S.stk.unit = e.target.value; S.stk.unitTouched = true; updateStock(); });
 $('#st-obj').addEventListener('change', () => updateStock());
-$('#entry-obj').addEventListener('change', e => { S.entry.objectId = e.target.value; });
+$('#entry-obj').addEventListener('change', e => { S.entry.objectId = e.target.value; updateEntry(); });
 $('#lk-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; lookBgFile(f); });
 ['input', 'change', 'click', 'keyup'].forEach(ev => document.addEventListener(ev, drSoon, true));
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden'){ clearTimeout(drTimer); drSync(); } });
