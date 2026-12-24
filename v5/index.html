@@ -367,10 +367,38 @@ html.mob .vbtn{border-radius:21px}
 .aib{position:relative}
 .aib svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .aib .bdg{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;line-height:16px;text-align:center;padding:0 4px}
-.bud{font-size:13px;color:var(--soft);margin-top:2px;white-space:nowrap}
+.bud{font-size:13px;color:var(--soft);margin-top:2px}
+/* телефон: шапка не шире экрана, иначе браузер раздвигает страницу и лента становится уже нижней панели */
+.top>div:first-child{min-width:0}
+#app{overflow-x:clip}
+html.mob .bal{font-size:clamp(24px,8.2vw,34px)}
+html.mob .mer{gap:6px}
+html.mob .vbtn{padding:0 10px;font-size:12px}
 .bud b{color:var(--ink);font-variant-numeric:tabular-nums}
 .bud b.neg{color:var(--red)}
 .pt-tab td:first-child{color:var(--soft)}
+.sgwrap{overflow-x:auto;border-radius:var(--r);box-shadow:var(--sh);background:var(--card);-webkit-overflow-scrolling:touch}
+.sgt{border-collapse:collapse;width:100%;min-width:860px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.sgt th{position:sticky;top:0;background:var(--paper2);font-size:12px;font-weight:600;color:var(--soft);text-align:left;padding:8px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
+.sgt td{border-bottom:1px solid var(--grid);border-right:1px solid var(--grid);padding:0 4px;height:40px;white-space:nowrap}
+.sgt td:last-child{border-right:0}
+.sgt .r{text-align:right}
+.sgt th:nth-child(3),.sgt td:nth-child(3){position:sticky;left:0;background:var(--card);z-index:1;box-shadow:1px 0 0 var(--grid)}
+.sgt th:nth-child(3){background:var(--paper2);z-index:2}
+.sgi{width:100%;min-width:56px;border:0;background:transparent;font:inherit;color:inherit;padding:8px 4px;border-radius:6px}
+.sgi:focus{outline:2px solid var(--ink);background:var(--paper)}
+.sgi.r{text-align:right;width:84px}
+.sgm{min-width:150px}
+.sgt select.sgi{min-width:64px}
+.sgt td.ch{background:color-mix(in srgb,var(--amber,#e0a100) 14%,transparent)}
+.sgt th:nth-child(3)+th{}
+.sg-k{font-size:12px;font-weight:600;padding:0 8px}
+.sg-k.in{color:var(--green,#1a7f37)}.sg-k.out{color:var(--red)}
+.sgu{font-size:11px;color:var(--soft);margin-left:2px}
+.sgro{padding:8px 4px;display:inline-block}
+.sgo{font-size:12px;color:var(--soft);max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.sgh{min-width:30px;height:28px;border:0;border-radius:14px;background:var(--chip);font-size:12px;color:var(--soft)}
+.sgh.on{background:var(--ink);color:var(--paper);font-weight:700}
 .pt-tab .tot td{font-weight:700}
 .ptn{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer}
 .vbtn{height:36px;border:0;border-radius:18px;background:var(--chip);padding:0 14px;font-size:13px;font-weight:600;white-space:nowrap}
@@ -598,6 +626,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
       <h2 class="h">Склад</h2>
       <div class="seg" id="st-view" style="margin-bottom:12px">
         <button data-act="stView" data-v="left">Остатки</button>
+        <button data-act="stView" data-v="grid">Таблица</button>
         <button data-act="stView" data-v="journal">Журнал</button>
       </div>
       <div class="two" id="st-btns" style="margin-bottom:12px">
@@ -718,7 +747,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.27</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.28</div>
       </div>
     </section>
   </main>
@@ -2516,6 +2545,8 @@ function updateStock(){
       <div class="sg l tot"><div></div><div>Закуплено на сумму</div><div></div><div class="r num">${fmt(bought)}</div><div></div></div>
       <div class="sg l" style="font-weight:700;background:var(--paper2)"><div></div><div>Остатки на сумму</div><div></div><div class="r num">${fmt(total)}</div><div></div></div>
     </div><div class="hint" style="margin-top:8px">Остаток = куплено − списано. Ширина рулона и другие размеры пишутся в названии («Полотно 320»): у каждого размера свой остаток.${low ? ' Красным отмечено, что ниже минимума.' : ''} Нажми на материал: средняя цена, история, минимум.</div>`;
+  } else if(st.view === 'grid'){
+    body.innerHTML = stockGridHtml();
   } else {
     const rows = stockJournal();
     if(!rows.length){ body.innerHTML = '<div class="empty">Движений пока нет.</div>'; return; }
@@ -2533,6 +2564,96 @@ function updateStock(){
     });
     body.innerHTML = html + '</div>';
   }
+}
+// ───────────── склад таблицей, как в Excel: правка прямо в ячейке, у каждой правки история ─────────────
+const SG_F = { ts: 'Дата', material: 'Материал', unit: 'Единица', qty: 'Количество', price: 'Цена' };
+function sgHist(r, f){ return (Array.isArray(r.hist) ? r.hist : []).filter(h => !f || h.f === f); }
+function stockGridHtml(){
+  const rows = stockJournal();
+  if(!rows.length) return '<div class="empty">Движений пока нет. Первая строка: «+ Приход».</div>';
+  const mark = (r, f) => sgHist(r, f).length ? ' ch' : '';
+  const units = u => [...new Set([...UNITS, u || ''])].filter(Boolean).map(x => `<option${x === u ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const body = rows.map(({ r, after }) => {
+    const inn = r.kind === 'in', usd = inn && !!r.usd, id = esc(r.id), lock = !!(r.objectId && (realObjects().find(o => o.id === r.objectId) || {}).locked);
+    const dis = lock ? ' disabled' : '';
+    const pv = inn ? (usd ? fmt2(r.usd) : fmt2(r.price)) : fmt2(r.price);
+    return `<tr>
+      <td class="sg-c${mark(r, 'ts')}"><input class="sgi" type="date" data-sg="ts" data-id="${id}" value="${dayKey(tsNum(r.ts))}"${dis}></td>
+      <td class="sg-k ${inn ? 'in' : 'out'}">${inn ? 'Приход' : 'Расход'}</td>
+      <td class="sg-c${mark(r, 'material')}"><input class="sgi sgm" data-sg="material" data-id="${id}" value="${esc(r.material || '')}" autocomplete="off"${dis}></td>
+      <td class="sg-c${mark(r, 'unit')}"><select class="sgi" data-sg="unit" data-id="${id}"${dis}>${units(r.unit)}</select></td>
+      <td class="sg-c r${mark(r, 'qty')}"><input class="sgi r" data-sg="qty" data-id="${id}" inputmode="decimal" value="${esc(fmt2(r.qty))}" autocomplete="off"${dis}></td>
+      <td class="sg-c r${mark(r, 'price')}">${inn ? `<input class="sgi r" data-sg="price" data-id="${id}" inputmode="decimal" value="${esc(pv)}" autocomplete="off"${dis}>` : `<span class="sgro">${esc(pv)}</span>`}<span class="sgu">${usd ? '$' : 'сум'}</span></td>
+      <td class="r num">${fmt(r.sum)}</td>
+      <td class="sgo">${inn ? (r.src === 'own' ? 'из своих' : r.src === 'none' ? 'без кассы' : 'из бюджета') : esc(r.objectName || 'без объекта')}</td>
+      <td class="r num">${fmt2(after)}</td>
+      <td><button class="sgh${sgHist(r).length ? ' on' : ''}" data-act="sgHist" data-id="${id}" title="Кто и когда менял">${sgHist(r).length || '·'}</button></td>
+    </tr>`;
+  }).join('');
+  return `<div class="hint" style="margin-bottom:8px">Нажми на ячейку и исправь. Сумма и остаток пересчитаются сами. Изменённая ячейка подсвечена, а цифра справа открывает историю строки: кто, когда, с какого устройства, что было и что стало.</div>
+    <div class="sgwrap"><table class="sgt"><thead><tr><th>Дата</th><th>Что</th><th>Материал</th><th>Ед.</th><th class="r">Кол-во</th><th class="r">Цена</th><th class="r">Сумма</th><th>Оплата / объект</th><th class="r">Остаток</th><th>Правки</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function sgHistOpen(id){
+  const r = S.stock.find(x => x.id === id); if(!r) return;
+  const hs = sgHist(r).slice().sort((a, b) => b.ts - a.ts);
+  const val = (h, v) => h.f === 'ts' ? (v ? dayTitle(v) : '—') : esc(String(v ?? '—'));
+  sheetT('История строки: ' + esc(r.material), `<div class="hint">Внёс ${esc(actor(r.createdBy) || '—')} · ${dtm(tsNum(r.ts))}${r.dev ? ' · ' + esc(r.dev) : ''}</div>`
+    + (hs.length ? hs.map(h => `<div class="kv" style="align-items:flex-start"><span><b>${esc(SG_F[h.f] || h.f)}</b>: ${val(h, h.from)} → ${val(h, h.to)}<br><span class="hint">${esc(actor(h.by) || '—')} · ${dtm(h.ts)}${h.dev ? ' · ' + esc(h.dev) : ''}</span></span></div>`).join('') : '<div class="hint" style="margin-top:10px">Эту строку пока не меняли.</div>'));
+}
+// Сохраняет одну ячейку. Связанные записи (оплата закупа в кассе, расход объекта «со склада») меняются вместе с ней.
+function sgSave(el){
+  const r = S.stock.find(x => x.id === el.dataset.id); if(!r) return;
+  const f = el.dataset.sg, raw = el.value, inn = r.kind === 'in', usd = inn && !!r.usd;
+  const back = () => { updateStock(); };
+  const now = Date.now(), who = { by: S.me, ts: now, dev: devLabel() };
+  let patch = {}, from, to, also = [];
+  if(f === 'qty' || f === 'price'){
+    const v = numOf(raw);
+    if(!(v > 0)){ toast((f === 'qty' ? 'Количество' : 'Цена') + ': число больше нуля'); back(); return; }
+    const qty = f === 'qty' ? v : Number(r.qty) || 0;
+    if(f === 'qty'){
+      const e = stockModelNow().find(x => x.key === matKey(r.material)), old = Number(r.qty) || 0;
+      if(inn && e && r3(e.left - old + qty) < 0){ toast('Нельзя: уже списано больше, чем станет в приходе'); back(); return; }
+      if(!inn && e && qty > r3(e.left + old)){ toast('На складе не хватает: можно не больше ' + fmt2(r3(e.left + old))); back(); return; }
+    }
+    let price = Number(r.price) || 0, pu = r.usd;
+    if(f === 'price'){ if(usd){ pu = v; price = Math.round(v * (Number(r.rate) || 0) * 100) / 100; } else price = v; }
+    const sum = Math.round(qty * price);
+    from = f === 'qty' ? r.qty : (usd ? r.usd : r.price); to = v;
+    if(r3(from) === r3(to)){ back(); return; }
+    patch = { qty, price, sum, ...(usd ? { usd: pu } : {}) };
+    const name = r.material + ' ' + fmt2(qty) + ' ' + (r.unit || '');
+    if(inn && r.sid) S.cashAll.filter(c => c.stockId === r.sid && !c.movedTo).forEach(c => also.push(() => adapter.updateCash(c.id, { amount: sum, desc: c.type === 'contribution' ? 'Вложил для: Закуп: ' + name : 'Закуп: ' + name, ...(usd ? { usd: Math.round(qty * pu * 100) / 100 } : {}), editedBy: S.me, editedTs: now, editedDev: devLabel() })));
+    if(!inn && r.sid){
+      realObjects().forEach(o => txOf(o).filter(t => t.stockId === r.sid && isWO(t)).forEach(t => also.push(() => adapter.editTx(o.id, t.id, { amount: sum, desc: 'Со склада: ' + name, editedBy: S.me, editedTs: now, editedDev: devLabel() }))));
+      S.cashAll.filter(c => c.stockId === r.sid && isWO(c)).forEach(c => also.push(() => adapter.updateCash(c.id, { amount: sum, desc: 'Списание со склада: ' + name, editedBy: S.me, editedTs: now, editedDev: devLabel() })));
+    }
+  } else if(f === 'material'){
+    to = raw.replace(/\s+/g, ' ').trim(); from = r.material;
+    if(!to){ toast('Название не может быть пустым'); back(); return; }
+    if(to === from){ back(); return; }
+    patch = { material: to };
+  } else if(f === 'unit'){
+    to = raw; from = r.unit || '';
+    if(to === from){ back(); return; }
+    patch = { unit: to };
+    // у одного материала одна единица: меняем во всех его строках, иначе остаток сложит метры со штуками
+    S.stock.filter(x => x.id !== r.id && (x.kind === 'in' || x.kind === 'out') && matKey(x.material) === matKey(r.material) && x.unit !== to)
+      .forEach(x => also.push(() => adapter.updateStock(x.id, { unit: to, hist: [...sgHist(x), { f: 'unit', from: x.unit || '', to, ...who }], editedBy: S.me, editedTs: now, editedDev: devLabel() })));
+  } else if(f === 'ts'){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(raw)){ back(); return; }
+    const d = new Date(tsNum(r.ts)), [y, m, dd] = raw.split('-').map(Number), nd = new Date(d); nd.setFullYear(y, m - 1, dd);
+    const lim = Date.now() - BACK_DAYS * 86400000;
+    if(nd.getTime() > Date.now() + 60000){ toast('Дата не может быть в будущем'); back(); return; }
+    if(nd.getTime() < lim && nd.getTime() < tsNum(r.ts)){ toast(BACK_MSG); back(); return; }
+    from = tsNum(r.ts); to = nd.getTime();
+    if(dayKey(from) === dayKey(to)){ back(); return; }
+    patch = { ts: to };
+  } else return;
+  const rec = { f, from, to, ...who };
+  const jobs = [() => adapter.updateStock(r.id, { ...patch, hist: [...sgHist(r), rec].slice(-100), editedBy: S.me, editedTs: now, editedDev: devLabel() }), ...also];
+  logAdd({ act: 'edit', key: 'stk:' + (r.sid || r.id), what: r.material, where: 'склад, таблица', changes: { [SG_F[f]]: [f === 'ts' ? dayTitle(from) : from, f === 'ts' ? dayTitle(to) : to] } });
+  guard(() => Promise.all(jobs.map(j => j())), 'Сохранено');
 }
 function stockJournal(){
   const asc = S.stock.filter(r => (r.kind === 'in' || r.kind === 'out') && tsNum(r.ts)).sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
@@ -2886,7 +3007,7 @@ function updateLook(){
   $('#lk-av').textContent = (100 - TH.alpha) + '%'; $('#lk-bv').textContent = TH.blur + ' px';
   $('#lk-ra').classList.toggle('dis', !TH.glass); $('#lk-rb').classList.toggle('dis', !TH.glass);
   $('#lk-z').textContent = Math.round(UI.zoom * 100) + '%';
-  const vb = $('#viewBtn'); if(vb) vb.textContent = UI.mob ? 'Мобильная' : 'ПК';
+  const vb = $('#viewBtn'); if(vb){ vb.textContent = UI.mob ? 'Тел' : 'ПК'; vb.title = UI.mob ? 'Вид: телефон. Нажми, чтобы включить вид для ПК' : 'Вид: ПК. Нажми, чтобы включить вид для телефона'; }
 }
 function lookBgFile(file){
   if(!file) return;
@@ -2944,6 +3065,7 @@ const ACT = {
   stRec: el => openStockRec(el.dataset.id),
   stDel: el => stockDel(el.dataset.id),
   stEdit: el => openStockEdit(el.dataset.id), stEditSave: el => stockEditSave(el.dataset.id),
+  sgHist: el => sgHistOpen(el.dataset.id),
   moreOpen: () => { const d = $('#entry-more'); d.open = true; d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   ewal: el => { S.entry.wallet = el.dataset.w; LS.set('ar_wallet', el.dataset.w); updateEntry(); },
   wfilter: el => { S.wf = S.wf === el.dataset.w ? null : el.dataset.w; S.feedN = 60; updateWallets(); updateFeed(); },
@@ -3007,6 +3129,9 @@ $('#ai-file').addEventListener('change', async e => {
     updateAiBar();
   }
 });
+// таблица склада: ячейка сохраняется, когда из неё вышли (или выбрали значение в списке)
+document.addEventListener('change', e => { const t = e.target; if(t && t.dataset && t.dataset.sg) sgSave(t); });
+document.addEventListener('keydown', e => { const t = e.target; if(t && t.dataset && t.dataset.sg && e.key === 'Enter' && t.tagName === 'INPUT'){ e.preventDefault(); t.blur(); } });
 $('#st-unit').addEventListener('change', e => { S.stk.unit = e.target.value; S.stk.unitTouched = true; updateStock(); });
 $('#st-obj').addEventListener('change', () => updateStock());
 $('#entry-obj').addEventListener('change', e => { S.entry.objectId = e.target.value; updateEntry(); });
@@ -3023,6 +3148,8 @@ document.addEventListener('input', e => {
   if(id === 'lk-a'){ ARUI.setTheme({ alpha: 100 - Number(e.target.value) }); updateLook(); }
   if(id === 'lk-b'){ ARUI.setTheme({ blur: Number(e.target.value) }); updateLook(); }
   if(id && id.startsWith('st-')){
+    // единицу выбирают в списке: запоминаем выбор до перерисовки, иначе список сбрасывается на «м»
+    if(id === 'st-unit'){ S.stk.unit = e.target.value; S.stk.unitTouched = true; }
     if(id === 'st-rate'){ const v = numOf(e.target.value); S.rate = v > 0 ? v : 0; LS.set('ar_rate', S.rate ? String(S.rate) : ''); }
     updateStock();
   }
