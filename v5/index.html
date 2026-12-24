@@ -367,7 +367,8 @@ html.mob .vbtn{border-radius:21px}
 .aib{position:relative}
 .aib svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .aib .bdg{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;line-height:16px;text-align:center;padding:0 4px}
-.bud{font-size:13px;color:var(--soft);margin-top:2px}
+.bud{font-size:13px;color:var(--soft);margin-top:2px;line-height:1.35}
+.bud b{color:var(--ink);font-weight:600}.bud b.neg{color:var(--red)}
 /* телефон: шапка не шире экрана, иначе браузер раздвигает страницу и лента становится уже нижней панели */
 .top>div:first-child{min-width:0}
 #app{overflow-x:clip}
@@ -548,7 +549,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
 <div id="app" hidden>
   <header class="top">
     <div>
-      <div class="lbl">Основная касса</div>
+      <div class="lbl">Касса итого</div>
       <div class="bal" id="bal">—</div>
       <div class="bud" id="bud" hidden></div>
     </div>
@@ -747,7 +748,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.28</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.29</div>
       </div>
     </section>
   </main>
@@ -1243,11 +1244,15 @@ function updateHeader(){
   const m = calc();
   const b = $('#bal');
   const noData = S.conn === 'err' && !S.objects.length && !S.cashbox.length;
-  if(noData){ b.innerHTML = '—'; balShown = null; } else setBal(m.main);
-  b.classList.toggle('neg', !noData && m.main < 0);
-  const bu = $('#bud'), showBud = !noData && (m.writeoffs || m.buys);
-  bu.hidden = !showBud;
-  if(showBud){ bu.innerHTML = 'Бюджет на закуп: <b>' + fmt(m.budget) + '</b> <small>сум</small>' + (m.tied ? ' · в материале ' + fmt(m.tied) : ''); bu.title = 'Часть тех же денег, отложенная на закуп материала. Вся касса: ' + fmt(m.left) + ' сум'; }
+  // Крупно: вся касса (сколько денег всего). Под ней две части, которые вместе дают итого.
+  if(noData){ b.innerHTML = '—'; balShown = null; } else setBal(m.left);
+  b.classList.toggle('neg', !noData && m.left < 0);
+  const bu = $('#bud');
+  bu.hidden = noData;
+  if(!noData){
+    bu.innerHTML = '<div>На закуп материала: <b>' + fmt(m.budget) + '</b></div><div>На расходы и деление: <b class="' + (m.main < 0 ? 'neg' : '') + '">' + fmt(m.main) + '</b></div>' + (m.tied ? '<div>из них в материале на складе: ' + fmt(m.tied) + '</div>' : '');
+    bu.title = 'Закуп материала хранится отдельно и в делёж не входит. Делится только вторая часть после всех расходов.';
+  }
   $('#meBtn').textContent = LET[S.me];
   $('#meBtn').title = NAMES[S.me];
   const c = $('#conn');
@@ -1661,7 +1666,7 @@ function updateKpis(){
   const html = tile('Прибыль, ' + MONF[chBase(0).getMonth()], a.profit, delta(a.profit, b.profit, true), a.profit < 0)
     + tile('Приход за месяц', a.clients, delta(a.clients, b.clients, true))
     + tile('Расходы за месяц', a.objExp + a.overhead, delta(a.objExp + a.overhead, b.objExp + b.overhead, false))
-    + tile('Основная касса', m.main, '<small>сейчас</small>', m.main < 0);
+    + tile('На расходы и деление', m.main, '<small>сейчас</small>', m.main < 0);
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
 function updateObjects(){
@@ -1852,10 +1857,10 @@ function updateSums(){
     ${row('Общие расходы', negFmt(m.overhead))}
     ${m.buys ? row('Закуп материала', negFmt(m.buys)) : ''}
     ${row('Взяли себе', negFmt(m.draws))}
-    ${row('Вся касса', `<span class="${m.left < 0 ? 'neg' : ''}">${fmt(m.left)}</span>`, 'tot')}
-    ${row('&nbsp;&nbsp;Бюджет на закуп', fmt(m.budget))}
+    ${row('Касса итого', `<span class="${m.left < 0 ? 'neg' : ''}">${fmt(m.left)}</span>`, 'tot')}
+    ${row('&nbsp;&nbsp;На закуп материала (не делится)', fmt(m.budget))}
     ${m.tied ? row('&nbsp;&nbsp;Материал, купленный из основной кассы (пока не делится)', fmt(m.tied)) : ''}
-    ${row('&nbsp;&nbsp;Основная касса', `<span class="${m.main < 0 ? 'neg' : ''}">${fmt(m.main)}</span>`)}
+    ${row('&nbsp;&nbsp;На расходы и деление', `<span class="${m.main < 0 ? 'neg' : ''}">${fmt(m.main)}</span>`)}
   </table></div>
   <div class="card" style="margin-bottom:14px"><table class="t">
     ${row('Прибыль (приход − расходы)', `<span class="${m.profit < 0 ? 'neg' : ''}">${fmt(m.profit)}</span>`, 'tot')}
@@ -2019,7 +2024,7 @@ function updatePT(){
   el.hidden = false;
   const m = calc();
   const html = `<div class="hero-h"><span>Кто сколько вложил и может забрать</span></div>${partnerTable()}
-    <div class="hint" style="margin-top:6px">Делится только основная касса${m.budget ? ' (бюджет на закуп ' + fmt(m.budget) + ' сум не делится)' : ''}${m.tied ? '; материал на ' + fmt(m.tied) + ' сум куплен из основной кассы и пока не делится' : ''}. Нажми на имя, чтобы увидеть вложения по датам.</div>`;
+    <div class="hint" style="margin-top:6px">Делится только часть «На расходы и деление»${m.budget ? ' (бюджет на закуп ' + fmt(m.budget) + ' сум не делится)' : ''}${m.tied ? '; материал на ' + fmt(m.tied) + ' сум куплен из основной кассы и пока не делится' : ''}. Нажми на имя, чтобы увидеть вложения по датам.</div>`;
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
 function updateAll(){
@@ -3239,10 +3244,10 @@ async function buildReport(ExcelJS, data, K, withCache = true){
   line(17, 'Вложили партнёры', crit(T.contrib), Tco);
   line(18, 'Взяли себе', crit(T.draw) + '+' + crit(T.drawC), Tdr);
   const X = Two - Tbuy;
-  line(19, 'Бюджет на закуп (не делится)', `MAX(0,${crit(T.wo)}-${crit(T.buy)})`, Math.max(X, 0));
+  line(19, 'На закуп материала (не делится)', `MAX(0,${crit(T.wo)}-${crit(T.buy)})`, Math.max(X, 0));
   line(20, 'Материал, купленный из основной кассы', `MAX(0,${crit(T.buy)}-${crit(T.wo)})`, Math.max(-X, 0));
-  line(21, 'Основная касса (делится)', 'B13+B17-B14-B15-B18-B20', Ti + Tco - Toe - Tov - Tdr - Math.max(-X, 0), true);
-  line(22, 'Вся касса (основная + бюджет)', 'B21+B19', Ti + Tco - Toe - Tov - Tdr - Math.max(-X, 0) + Math.max(X, 0));
+  line(21, 'На расходы и деление (делится)', 'B13+B17-B14-B15-B18-B20', Ti + Tco - Toe - Tov - Tdr - Math.max(-X, 0), true);
+  line(22, 'Касса итого (закуп + расходы и деление)', 'B21+B19', Ti + Tco - Toe - Tov - Tdr - Math.max(-X, 0) + Math.max(X, 0));
   sec(23, 'Расчёт между партнёрами', 'Азиз', 'Редван');
   const profit = Ti - Toe - Tov - Math.max(-X, 0);
   ['B', 'C'].forEach((col, i) => {
