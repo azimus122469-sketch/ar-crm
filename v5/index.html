@@ -251,7 +251,8 @@ html.dark .tabbar .bdg{color:#0E1218}
 .empty{padding:28px 0;text-align:center;color:var(--soft)}
 
 .obj{display:block;width:100%;text-align:left;background:var(--card);border:0;box-shadow:var(--sh);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
-.obj .ot{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.obj .ot{display:flex;justify-content:space-between;gap:10px;font-weight:600;align-items:baseline}
+.otn{min-width:0}.oc{font-size:17px;font-weight:700}.oa{font-size:13px;font-weight:400;color:var(--soft)}
 .obj .om{font-size:13px;color:var(--soft);margin-top:2px}
 .obj .ob{font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}
 .st{font-size:12px;background:var(--chip);border:0;border-radius:20px;padding:2px 10px;white-space:nowrap;font-weight:500}
@@ -626,8 +627,8 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
     <section class="tab" id="tab-stock">
       <h2 class="h">Склад</h2>
       <div class="seg" id="st-view" style="margin-bottom:12px">
-        <button data-act="stView" data-v="left">Остатки</button>
         <button data-act="stView" data-v="grid">Таблица</button>
+        <button data-act="stView" data-v="left">Остатки</button>
         <button data-act="stView" data-v="journal">Журнал</button>
       </div>
       <div class="two" id="st-btns" style="margin-bottom:12px">
@@ -748,7 +749,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.29</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.30</div>
       </div>
     </section>
   </main>
@@ -890,7 +891,7 @@ function actor(x){
 const isAi = x => actor(x) === 'помощник';
 let adapter = null;
 S.stock = []; S.stockErr = ''; S.auth = ''; S.ch = { k: 0, v: 'wf' };
-S.stk = { view: 'left', kind: 'in', open: false, partner: null, unit: 'м', unitTouched: false, cur: 'uzs', src: 'cash' };
+S.stk = { view: 'grid', kind: 'in', open: false, partner: null, unit: 'м.п.', unitTouched: false, cur: 'uzs', src: 'cash' };
 const realObjects = () => S.objects.filter(o => o.sandbox !== true);
 const txOf = o => Array.isArray(o.transactions) ? o.transactions : [];
 const sumT = (txs, t) => txs.filter(x => x.type === t).reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -1669,6 +1670,9 @@ function updateKpis(){
     + tile('На расходы и деление', m.main, '<small>сейчас</small>', m.main < 0);
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
+// Объект в списке: крупно заказчик (или название, если заказчика нет), рядом адрес
+const objTitle = o => (o.client || '').trim() || o.name || '';
+const objWhere = o => [(o.client || '').trim() ? o.name : '', o.addr].map(x => (x || '').trim()).filter(Boolean).join(' · ');
 function updateObjects(){
   $$('#obj-filter button').forEach(b => b.classList.toggle('on', b.dataset.f === S.filter));
   let list = realObjects();
@@ -1678,9 +1682,9 @@ function updateObjects(){
   el.innerHTML = list.map(o => {
     const txs = txOf(o);
     return `<button class="obj" data-act="openObj" data-id="${esc(o.id)}">
-      <div class="ot"><span>${esc(o.name)}</span><span class="st">${STATUS[o.status] || esc(o.status)}</span></div>
-      <div class="om">${o.type === 'project' ? 'Проект' : 'Замер'}${o.client ? ' · ' + esc(o.client) : ''}${o.addr ? ' · ' + esc(o.addr) : ''} · ${LET[partnerOf(o.partner)]}</div>
-      <div class="ob">Приход ${fmt(sumT(txs, 'income'))} · Расход ${fmt(sumT(txs, 'expense'))} · <span class="res ${sumT(txs, 'income') - sumT(txs, 'expense') < 0 ? 'neg' : ''}">итог ${fmt(sumT(txs, 'income') - sumT(txs, 'expense'))}</span>${(() => { const mm = objMoney(o); return mm.days && (mm.inc || mm.exp) ? ` · ${mm.days} дн. · в день <b>${fmt(mm.perDay)}</b>` : ''; })()}</div>${(() => { const inc = sumT(txs, 'income'), exp = sumT(txs, 'expense'); if(!inc && !exp) return ''; const pc = inc ? exp / inc * 100 : 100; return `<div class="pbar" title="Расход ${Math.round(pc)}% от прихода"><i class="${pc > 100 ? 'over' : ''}" style="width:${Math.min(100, Math.max(2, pc))}%"></i></div>`; })()}</button>`;
+      <div class="ot"><span class="otn"><span class="oc">${esc(objTitle(o))}</span>${objWhere(o) ? ' <span class="oa">' + esc(objWhere(o)) + '</span>' : ''}</span><span class="st">${STATUS[o.status] || esc(o.status)}</span></div>
+      <div class="om">${o.type === 'project' ? 'Проект' : 'Замер'} · ${LET[partnerOf(o.partner)]}</div>
+      <div class="ob">Приход ${fmt(sumT(txs, 'income'))} · Расход ${fmt(sumT(txs, 'expense'))} · <span class="res ${sumT(txs, 'income') - sumT(txs, 'expense') < 0 ? 'neg' : ''}">маржа ${fmt(sumT(txs, 'income') - sumT(txs, 'expense'))}</span>${(() => { const mm = objMoney(o); return mm.days && (mm.inc || mm.exp) ? ` · ${mm.days} дн. · в день <b>${fmt(mm.perDay)}</b>` : ''; })()}</div>${(() => { const inc = sumT(txs, 'income'), exp = sumT(txs, 'expense'); if(!inc && !exp) return ''; const pc = inc ? exp / inc * 100 : 100; return `<div class="pbar" title="Расход ${Math.round(pc)}% от прихода"><i class="${pc > 100 ? 'over' : ''}" style="width:${Math.min(100, Math.max(2, pc))}%"></i></div>`; })()}</button>`;
   }).join('');
 }
 
@@ -2236,7 +2240,7 @@ function dismissSheet(){ const k = drSheetKey(); if(k) drSaveForm(k); closeSheet
 function openObj(id){
   const o = S.objects.find(x => x.id === id); if(!o) return;
   S.sheet = { kind: 'obj', id }; S.sheetTx.type = 'expense';
-  openSheet(`<div class="sheet-h"><h3>${esc(o.name)}</h3><div class="rowf" style="gap:8px">${o.locked ? '' : '<button class="vbtn" data-act="objEdit">Изменить</button>'}<button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div></div>
+  openSheet(`<div class="sheet-h"><h3>${esc(objTitle(o))}${objWhere(o) ? ' <span class="oa">' + esc(objWhere(o)) + '</span>' : ''}</h3><div class="rowf" style="gap:8px">${o.locked ? '' : '<button class="vbtn" data-act="objEdit">Изменить</button>'}<button class="x" data-act="closeSheet" aria-label="Закрыть">✕</button></div></div>
     <div class="col">
       <div class="seg" id="sh-status">${['waiting', 'working', 'done', 'cancelled'].map(s => `<button data-act="setStatus" data-s="${s}">${STATUS[s]}</button>`).join('')}</div>
       <div id="sh-info"></div>
@@ -2263,7 +2267,7 @@ function renderObjSheet(){
     o.note ? ['Заметка', esc(o.note)] : null,
     ['Приход', fmt(inc)],
     ...(() => { const mm = objMoney(o); return Object.entries(mm.cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => ['· ' + esc(k), negFmt(v)]); })(),
-    ['Расход', fmt(exp)], ['Итог по объекту', fmt(inc - exp)],
+    ['Расход', fmt(exp)], ['Маржа', fmt(inc - exp)],
     (() => { const mm = objMoney(o); return mm.days ? ['Дней работы', mm.days + (mm.manual ? ' (вписано вручную)' : ' (по датам: от начала до ' + (o.status === 'done' ? 'сдачи' : 'сегодня') + ')')] : null; })(),
     (() => { const mm = objMoney(o); return mm.days ? ['Заработали в день', '<b>' + fmt(mm.perDay) + '</b>'] : null; })()
   ].filter(Boolean).map(([a, b]) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`).join('')
@@ -2417,7 +2421,9 @@ function createObj(){
 // ───────────── склад ─────────────
 // Журнал движений в коллекции stock: kind in (приход), out (списание), min (минимум материала).
 // Остаток = куплено − списано. Цена средняя по всем покупкам. Списание считается по средней цене на момент списания.
-const UNITS = ['м', 'м²', 'шт', 'рул', 'кг', 'упак', 'л'];
+// Единицы для потолков: м² (полотно), м.п. (погонный метр: профиль, багет, вставка), шт и ед. (светильники, кольца, площадки),
+// рул, компл, упак, кг, л. «м» оставлено для старых записей.
+const UNITS = ['м²', 'м.п.', 'шт', 'ед.', 'рул', 'компл', 'упак', 'кг', 'л', 'м'];
 const matKey = n => String(n || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 const r3 = n => Math.round(n * 1000) / 1000;
 function stockModel(list, endTs = Infinity){
@@ -2644,7 +2650,7 @@ function sgSave(el){
     patch = { unit: to };
     // у одного материала одна единица: меняем во всех его строках, иначе остаток сложит метры со штуками
     S.stock.filter(x => x.id !== r.id && (x.kind === 'in' || x.kind === 'out') && matKey(x.material) === matKey(r.material) && x.unit !== to)
-      .forEach(x => also.push(() => adapter.updateStock(x.id, { unit: to, hist: [...sgHist(x), { f: 'unit', from: x.unit || '', to, ...who }], editedBy: S.me, editedTs: now, editedDev: devLabel() })));
+      .forEach(x => also.push(() => adapter.updateStock(x.id, { unit: to, hist: [...sgHist(x), { f: 'unit', from: x.unit || '', to, ...who }], editedBy: S.me, editedTs: now, editedDev: devLabel() }).catch(err => { if(err && err.code === 'permission-denied') return adapter.updateStock(x.id, { unit: to, editedBy: S.me, editedTs: now }); throw err; })));
   } else if(f === 'ts'){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(raw)){ back(); return; }
     const d = new Date(tsNum(r.ts)), [y, m, dd] = raw.split('-').map(Number), nd = new Date(d); nd.setFullYear(y, m - 1, dd);
@@ -2656,7 +2662,9 @@ function sgSave(el){
     patch = { ts: to };
   } else return;
   const rec = { f, from, to, ...who };
-  const jobs = [() => adapter.updateStock(r.id, { ...patch, hist: [...sgHist(r), rec].slice(-100), editedBy: S.me, editedTs: now, editedDev: devLabel() }), ...also];
+  // Если база не примет поля истории, всё равно сохраняем само значение: история остаётся в журнале изменений
+  const upd = (id, p, extra) => adapter.updateStock(id, { ...p, ...extra }).catch(err => { if(err && err.code === 'permission-denied') return adapter.updateStock(id, { ...p, editedBy: S.me, editedTs: now }); throw err; });
+  const jobs = [() => upd(r.id, patch, { hist: [...sgHist(r), rec].slice(-100), editedBy: S.me, editedTs: now, editedDev: devLabel() }), ...also];
   logAdd({ act: 'edit', key: 'stk:' + (r.sid || r.id), what: r.material, where: 'склад, таблица', changes: { [SG_F[f]]: [f === 'ts' ? dayTitle(from) : from, f === 'ts' ? dayTitle(to) : to] } });
   guard(() => Promise.all(jobs.map(j => j())), 'Сохранено');
 }
@@ -3272,7 +3280,7 @@ async function buildReport(ExcelJS, data, K, withCache = true){
 
   // ── Объекты ──
   os.columns = [{ header: 'Объект', width: 32 }, { header: 'Тип', width: 10 }, { header: 'Статус', width: 12 }, { header: 'Партнёр', width: 10 },
-    { header: 'Приход, всего', width: 15 }, { header: 'Расход, всего', width: 15 }, { header: 'Итог', width: 15 }, { header: 'Приход за месяц', width: 16 }, { header: 'Расход за месяц', width: 16 }];
+    { header: 'Приход, всего', width: 15 }, { header: 'Расход, всего', width: 15 }, { header: 'Маржа', width: 15 }, { header: 'Приход за месяц', width: 16 }, { header: 'Расход за месяц', width: 16 }];
   head(os.getRow(1)); os.getRow(1).height = 30;
   const used = [...new Set(rows.filter(r => r.obj).map(r => r.obj))];
   const ST = { waiting: 'Ожидание', working: 'В работе', done: 'Сдан', cancelled: 'Отменён' };
@@ -3752,7 +3760,7 @@ async function aiReject(id){ try { await api('/actions/reject', { id }); } catch
 // поэтому название из прайса подсказывается на складе, а цена подставляется в приход.
 S.pc = { lines: [] };
 const PR_GROUPS = ['Полотно', 'Профиль и багет', 'Свет', 'Крепёж и расходники', 'Прочее'];
-const PR_UNITS = ['м²', 'м', 'пог.м', 'шт', 'рул', 'кг', 'упак', 'л', 'компл.'];
+const PR_UNITS = ['м²', 'м.п.', 'шт', 'ед.', 'рул', 'компл', 'упак', 'кг', 'л', 'м', 'пог.м', 'компл.'];
 // Только названия типовых материалов. Цены вписывает владелец, мы их не придумываем.
 const PR_SEED = [
   ['Полотно матовое', 0, 'м²'], ['Полотно глянцевое', 0, 'м²'], ['Полотно сатиновое', 0, 'м²'],
