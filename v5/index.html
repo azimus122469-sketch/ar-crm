@@ -773,7 +773,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.33</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.34</div>
       </div>
     </section>
   </main>
@@ -1071,7 +1071,8 @@ function demoAdapter(){
       { id: 9, ts: now - 2 * D + 1, desc: 'Со склада: Вставка чёрная 42 м', amount: 327600, type: 'expense', cat: '📦 Материал (склад)', createdBy: 'redvan', locked: false, fromStock: true, stockId: 'ds5' } ] },
     { id: 'ar_service', ...SVC_BASE, exch: [], starts: {}, debts: [
       { id: 'dd1', to: 'Цех Фарход, полотно', kind: 'material', objectId: 'o1', amount: 2400000, note: 'полотно, платим после объекта', ts: now - 8 * D, createdTs: now - 8 * D, by: 'redvan', pays: [{ id: 'dp0', ts: now - 6 * D, amount: 500000, by: 'aziz', partner: 'aziz', cash: false }, { id: 'dp1', ts: now - 3 * D, amount: 900000, by: 'redvan', partner: 'redvan', cash: true }] },
-      { id: 'dd2', to: 'Брат Азиза', kind: 'loan', viaCash: true, amount: 1000000, note: 'занял на объект', ts: now - 12 * D, createdTs: now - 12 * D, by: 'aziz', pays: [] } ], prices: [
+      { id: 'dd2', to: 'Брат Азиза', kind: 'loan', viaCash: true, amount: 1000000, note: 'занял на объект', ts: now - 12 * D, createdTs: now - 12 * D, by: 'aziz', pays: [] },
+      { id: 'dd3', to: 'Редван (демо)', kind: 'loan', viaCash: false, old: true, amount: 2750000, note: 'на материал и расходы, прошлый месяц', ts: now - 33 * D, createdTs: now - 1 * D, by: 'aziz', pays: [] } ], prices: [
       { id: 'pd1', material: 'Багет', group: 'Профиль и багет', unit: 'м', cur: 'uzs', buy: 3300, ts: now - 9 * D, createdBy: 'aziz' },
       { id: 'pd2', material: 'Вставка чёрная', group: 'Профиль и багет', unit: 'м', cur: 'usd', buy: 0.65, ts: now - 9 * D, createdBy: 'aziz' } ] },
     { id: 'o3', name: 'Замер, Сергели (демо)', type: 'measure', partner: 'aziz', status: 'waiting', addr: 'ул. Пример, 30', area: 0, date: dayKey(now + D), note: '', locked: false, createdBy: 'aziz', transactions: [] }
@@ -1543,7 +1544,7 @@ function updateFeed(){
     html += `<div class="row ${isOpen ? 'open' : ''}" data-act="row" data-key="${esc(it.key)}">
       ${feedIcon(it)}
       <div class="rb"><div class="rd">${esc(it.desc)}</div><div class="rt">${esc(it.tag)}</div>${sigLine(it)}
-        <div class="acts"><div class="sig" style="margin-bottom:4px">Внёс: ${esc(actor(it.by) || '—')} · ${dtm(it.ts)}</div>${it.locked ? '<span class="rt">Заблокировано</span>' : `<button class="link-ed" data-act="editItem" data-key="${esc(it.key)}">Изменить</button><button class="link-del" data-act="delItem" data-key="${esc(it.key)}">Удалить</button>`}</div></div>
+        <div class="acts"><div class="sig" style="margin-bottom:4px">Внёс: ${esc(actor(it.by) || '—')} · ${dtm(it.ts)}</div>${it.locked ? '<span class="rt">Заблокировано</span>' : `${it.rec && it.rec.debtId ? `<button class="link-ed" data-act="debtOpen" data-id="${esc(it.rec.debtId)}">Открыть долг</button>` : ''}<button class="link-ed" data-act="editItem" data-key="${esc(it.key)}">Изменить</button><button class="link-del" data-act="delItem" data-key="${esc(it.key)}">Удалить</button>`}</div></div>
       <div class="ra ${it.plus ? 'pos' : ''}">${it.exch ? '⇄' : signed(it.amount, it.plus)}</div></div>`;
   });
   if(open) html += '</div>';
@@ -2064,6 +2065,12 @@ const debtList = () => Array.isArray(svcDoc().debts) ? svcDoc().debts : [];
 const debtPaid = d => (Array.isArray(d.pays) ? d.pays : []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
 const debtKind = d => d && (d.kind === 'loan' || d.kind === 'partner') ? d.kind : 'material';
 const DEBT_KIND = { material: 'за материал', loan: 'заём деньгами', partner: 'заём от партнёра' };
+// Старый долг: деньги дали раньше (например, в прошлом месяце) и они уже потрачены. В кассу он не приходит,
+// висит к возврату, а выплата из кассы — общий расход (оба партнёра несут его поровну).
+const debtOld = d => !!d && (d.old === true || (debtKind(d) === 'loan' && !d.viaCash));
+const DN_CASH_H = { in: 'Деньги пришли в кассу сейчас: касса вырастет на эту сумму. Возврат из кассы не расход.', none: 'Старый долг: деньги дали раньше и они уже потрачены. Касса не меняется, долг ждёт возврата. Выплата из кассы запишется общим расходом.' };
+const DN_PC_H = { have: 'Вложение партнёра уже есть во «Вложил». Выплата из кассы вернёт его вложение, прибыль не меняется.', add: 'Сейчас запишется «Вложил» на эту сумму: касса вырастет. Выплата из кассы вернёт вложение.', old: 'Старый долг: партнёр дал раньше, деньги уже потрачены. Касса не меняется, долг ждёт возврата. Выплата из кассы запишется общим расходом, оба несут его поровну.' };
+const debtSub = d => DEBT_KIND[debtKind(d)] + (debtOld(d) ? ', старый' : '');
 const debtObj = d => d && d.objectId ? S.objects.find(o => o.id === d.objectId) : null;
 const debtPct = d => (Number(d.amount) || 0) > 0 ? Math.min(100, Math.round(debtPaid(d) / Number(d.amount) * 100)) : 0;
 const debtBar = d => `<span class="dbar" role="img" aria-label="Погашено ${debtPct(d)}%"><i style="width:${debtPct(d)}%"></i></span><span class="dbl"><span>погашено ${fmt(debtPaid(d))} · ${debtPct(d)}%</span><span>из ${fmt(d.amount)}</span></span>`;
@@ -2077,7 +2084,7 @@ function updateDebts(){
   const tot = xs.reduce((a, d) => a + debtLeft(d), 0);
   const html = `<div class="ch"><span class="ct">Долги</span><span class="cn ${tot ? 'neg' : ''}">${tot ? fmt(tot) : '0'}</span></div>
     <div class="cs">${xs.length ? 'Осталось выплатить ' + xs.length + ' ' + plural(xs.length, 'долг', 'долга', 'долгов') : 'Долгов нет'}</div>
-    ${xs.slice(0, 3).map(d => `<button class="dl dw" data-act="debtOpen" data-id="${esc(d.id)}"><span><b>${esc(d.to)}</b><span class="sub">${DEBT_KIND[debtKind(d)]}${d.note ? ' · ' + esc(d.note) : ''}</span></span><span class="num">${fmt(debtLeft(d))}</span>${debtBar(d)}</button>`).join('')}
+    ${xs.slice(0, 3).map(d => `<button class="dl dw" data-act="debtOpen" data-id="${esc(d.id)}"><span><b>${esc(d.to)}</b><span class="sub">${debtSub(d)}${d.note ? ' · ' + esc(d.note) : ''}</span></span><span class="num">${fmt(debtLeft(d))}</span>${debtBar(d)}</button>`).join('')}
     <div class="two" style="margin-top:10px"><button class="btn2" data-act="debtsOpen">Все долги</button><button class="btn2" data-act="debtNew">+ Долг</button></div>`;
   if(el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; }
 }
@@ -2087,7 +2094,7 @@ function debtsOpen(){
   const tot = xs.reduce((a, d) => a + debtLeft(d), 0);
   S.sheet = { kind: 'debts' };
   sheetT('Долги', `<div class="kv"><span>Осталось выплатить</span><span><b>${fmt(tot)}</b> сум</span></div>
-    ${xs.length ? xs.map(d => `<button class="dl dw" data-act="debtOpen" data-id="${esc(d.id)}"><span><b>${esc(d.to)}</b><span class="sub">${DEBT_KIND[debtKind(d)]} · ${d.note ? esc(d.note) + ' · ' : ''}было ${fmt(d.amount)} · выплачено ${fmt(debtPaid(d))}</span></span><span class="num ${debtLeft(d) ? '' : 'sub'}">${debtLeft(d) ? fmt(debtLeft(d)) : 'закрыт'}</span>${debtBar(d)}</button>`).join('') : '<div class="hint" style="margin:10px 0">Долгов пока нет.</div>'}
+    ${xs.length ? xs.map(d => `<button class="dl dw" data-act="debtOpen" data-id="${esc(d.id)}"><span><b>${esc(d.to)}</b><span class="sub">${debtSub(d)} · ${d.note ? esc(d.note) + ' · ' : ''}было ${fmt(d.amount)} · выплачено ${fmt(debtPaid(d))}</span></span><span class="num ${debtLeft(d) ? '' : 'sub'}">${debtLeft(d) ? fmt(debtLeft(d)) : 'закрыт'}</span>${debtBar(d)}</button>`).join('') : '<div class="hint" style="margin:10px 0">Долгов пока нет.</div>'}
     <button class="btn" style="margin-top:12px" data-act="debtNew">+ Записать долг</button>`);
 }
 function debtNew(){
@@ -2099,8 +2106,8 @@ function debtNew(){
     <div class="hint" id="dn-kh">Например, цех сделал материал, платим после объекта. Выплата из кассы станет расходом объекта.</div>
     <div class="fl" id="dn-objw"><span class="hint">Для какого объекта</span><select class="in" id="dn-obj">${oh}</select></div>
     <div id="dn-pw" hidden><div class="fl"><span class="hint">Кто из партнёров дал</span><div class="pt" id="dn-pt">${['aziz', 'redvan'].map(p => `<button class="${p === S.dn.partner ? 'on' : ''}" data-act="dnWho" data-p="${p}" aria-label="${NAMES[p]}">${LET[p]}</button>`).join('')}</div></div>
-      <div class="seg" id="dn-pc"><button class="on" data-act="dnPc" data-v="have">Уже записано во «Вложил»</button><button data-act="dnPc" data-v="add">Записать «Вложил» сейчас</button></div></div>
-    <div id="dn-cashw" hidden><div class="seg" id="dn-cash"><button class="on" data-act="dnCash" data-v="in">Деньги пришли в кассу</button><button data-act="dnCash" data-v="none">Не через кассу</button></div></div>
+      <div class="seg" id="dn-pc"><button class="on" data-act="dnPc" data-v="have">Уже есть во «Вложил»</button><button data-act="dnPc" data-v="add">Вложил сейчас</button><button data-act="dnPc" data-v="old">Старый долг</button></div><div class="hint" id="dn-ph">${esc(DN_PC_H.have)}</div></div>
+    <div id="dn-cashw" hidden><div class="seg" id="dn-cash"><button class="on" data-act="dnCash" data-v="in">Деньги пришли сейчас</button><button data-act="dnCash" data-v="none">Старый долг</button></div><div class="hint" id="dn-ch">${esc(DN_CASH_H.in)}</div></div>
     <div class="fl"><span class="hint">Кому должны</span><input class="in" id="dn-to" placeholder="например: Фарход, поставщик полотна" autocomplete="off"></div>
     <div class="fl"><span class="hint">Сколько, сум</span><input class="in" id="dn-sum" inputmode="decimal" placeholder="1 500 000" autocomplete="off"></div>
     <div class="fl"><span class="hint">За что (необязательно)</span><input class="in" id="dn-note" placeholder="полотно в долг, занял на инструмент" autocomplete="off"></div>
@@ -2115,12 +2122,12 @@ function debtSave(){
   const dv = $('#dn-date').value, ts = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? new Date(dv + 'T12:00:00').getTime() : Date.now();
   const kind = S.dn && (S.dn.kind === 'loan' || S.dn.kind === 'partner') ? S.dn.kind : 'material', objectId = kind === 'material' ? ($('#dn-obj').value || '') : '';
   const viaCash = kind === 'loan' && S.dn.cash === 'in';
-  const rec = { id: 'd' + newId(), to, amount, kind, ...(objectId ? { objectId } : {}), ...(kind === 'loan' ? { viaCash } : {}), ...(kind === 'partner' ? { partner: S.dn.partner } : {}), note: $('#dn-note').value.trim(), ts, by: S.me, dev: devLabel(), createdTs: Date.now(), pays: [] };
+  const rec = { id: 'd' + newId(), to, amount, kind, ...(objectId ? { objectId } : {}), ...(kind === 'loan' ? { viaCash, ...(viaCash ? {} : { old: true }) } : {}), ...(kind === 'partner' ? { partner: S.dn.partner, ...(S.dn.pcash === 'old' ? { old: true } : {}) } : {}), note: $('#dn-note').value.trim(), ts, by: S.me, dev: devLabel(), createdTs: Date.now(), pays: [] };
   const jobs = [() => adapter.svc(d => ({ debts: (d.debts || []).concat(rec) }))];
   if(viaCash) jobs.push(() => adapter.addCash({ type: 'contribution', loan: true, desc: 'Заём: ' + to, amount, partner: '', cat: '', createdBy: S.me, ts, debtId: rec.id, wallet: LS.get('ar_wallet') || 'cash_uzs', dev: devLabel() }));
   if(kind === 'partner' && S.dn.pcash === 'add') jobs.push(() => adapter.addCash({ type: 'contribution', desc: 'Вложил (заём): ' + (rec.note || to), amount, partner: S.dn.partner, cat: '', createdBy: S.me, ts, debtId: rec.id, wallet: LS.get('ar_wallet') || 'cash_uzs', dev: devLabel() }));
   closeSheet(true);
-  guardSure(() => Promise.all(jobs.map(j => j())), viaCash ? 'Заём записан, деньги в кассе' : 'Долг записан');
+  guardSure(() => Promise.all(jobs.map(j => j())), viaCash ? 'Заём записан, деньги в кассе' : rec.old ? 'Старый долг записан, касса не менялась' : 'Долг записан');
   logAdd({ act: 'add', key: 'debt:' + rec.id, what: 'долг: ' + to, sum: amount, where: 'долги' });
 }
 function debtOpen(id){
@@ -2129,24 +2136,26 @@ function debtOpen(id){
   const pays = (Array.isArray(d.pays) ? d.pays : []).slice().sort((a, b) => b.ts - a.ts), left = debtLeft(d);
   sheetT('Долг: ' + esc(d.to), `<div class="kv"><span>Было</span><span>${fmt(d.amount)}</span></div><div class="kv"><span>Выплачено</span><span>${fmt(debtPaid(d))}</span></div><div class="kv"><span>Осталось</span><span><b>${fmt(left)}</b></span></div>
     <div class="dl dw dbig" style="border:0;padding:4px 0 8px">${debtBar(d)}</div>
-    <div class="kv"><span>Вид</span><span>${DEBT_KIND[debtKind(d)]}${debtObj(d) ? ', ' + esc(objTitle(debtObj(d))) : ''}${debtKind(d) === 'loan' ? (d.viaCash ? ', пришёл в кассу' : ', не через кассу') : ''}${debtKind(d) === 'partner' && d.partner ? ', ' + esc(NAMES[d.partner] || '') : ''}</span></div>
-    ${d.note ? `<div class="hint">${esc(d.note)}</div>` : ''}<div class="hint">Записал ${esc(actor(d.by) || '—')} · ${dtm(d.createdTs || d.ts)}${d.dev ? ' · ' + esc(d.dev) : ''}</div>
+    <div class="kv"><span>Вид</span><span>${DEBT_KIND[debtKind(d)]}${debtObj(d) ? ', ' + esc(objTitle(debtObj(d))) : ''}${debtKind(d) === 'loan' ? (d.viaCash ? ', пришёл в кассу' : '') : ''}${debtKind(d) === 'partner' && d.partner ? ', ' + esc(NAMES[d.partner] || '') : ''}${debtOld(d) ? ', старый: в кассу не приходил' : ''}</span></div>
+    ${d.note ? `<div class="hint">${esc(d.note)}</div>` : ''}<div class="hint">Записал ${esc(actor(d.by) || '—')} · ${dtm(d.createdTs || d.ts)}${d.dev ? ' · ' + esc(d.dev) : ''}${d.editedTs ? '<br>Изменил ' + esc(actor(d.editedBy) || '—') + ' · ' + dtm(d.editedTs) : ''}</div>
+    <div class="two" style="margin-top:10px"><button class="btn2" data-act="debtEdit" data-id="${esc(id)}">Изменить</button><button class="btn2" style="color:var(--red)" data-act="debtDel" data-id="${esc(id)}">Отменить долг</button></div>
     ${left ? `<div class="col" style="margin-top:12px"><div class="lbl">Выплата</div>
       <div class="fl"><span class="hint">Сколько отдали, сум</span><input class="in" id="dp-sum" inputmode="decimal" value="${esc(fmt(left))}" autocomplete="off"></div>
       <div class="seg" id="dp-src"><button class="on" data-act="dpSrc" data-v="cash">Из кассы</button><button data-act="dpSrc" data-v="none">Не из кассы</button></div>
       <div class="hint" id="dp-hint">${esc(dpHint(d, 'cash'))}</div>
       <button class="btn" data-act="debtPay" data-id="${esc(id)}">Записать выплату</button></div>` : '<div class="hint" style="margin-top:10px">Долг закрыт.</div>'}
     <div class="lbl" style="margin:14px 0 4px">Выплаты</div>
-    ${pays.length ? payRows(d).map(x => `<div class="kv"><span>${dayTitle(x.ts)}<br><span class="hint">осталось ${fmt(x.rest)}</span></span><span>−${fmt(x.amount)}</span></div>`).join('') : '<div class="hint">Выплат пока не было.</div>'}`);
+    ${pays.length ? payRows(d).map(x => `<div class="kv"><span>${dayTitle(x.ts)}<br><span class="hint">осталось ${fmt(x.rest)}${x.cash ? ' · из кассы' : ' · не из кассы'}</span><br><button class="link-del" data-act="debtPayDel" data-id="${esc(id)}" data-pid="${esc(x.id)}">Отменить выплату</button></span><span>−${fmt(x.amount)}</span></div>`).join('') : '<div class="hint">Выплат пока не было.</div>'}`);
   S.dp = { src: 'cash', who: S.me, id };
 }
 // Выплаты по дате, новые сверху, с остатком долга после каждой
 function payRows(d){
   let paid = 0; const amt0 = Number(d.amount) || 0;
-  return (Array.isArray(d.pays) ? d.pays : []).slice().sort((a, b) => a.ts - b.ts).map(x => { paid += Number(x.amount) || 0; return { ts: x.ts, amount: Number(x.amount) || 0, rest: Math.max(0, amt0 - paid) }; }).reverse();
+  return (Array.isArray(d.pays) ? d.pays : []).slice().sort((a, b) => a.ts - b.ts).map(x => { paid += Number(x.amount) || 0; return { id: x.id, cash: !!x.cash, ts: x.ts, amount: Number(x.amount) || 0, rest: Math.max(0, amt0 - paid) }; }).reverse();
 }
 function dpHint(d, src){
-  if(src !== 'cash') return 'Касса не меняется, только отметка, что долг уменьшился.';
+  if(src !== 'cash') return debtKind(d) === 'loan' && d.viaCash ? 'Внимание: деньги этого займа пришли в кассу и там останутся. Если они в кассу на самом деле не приходили, лучше нажми «Изменить» и выбери «Старый долг».' : 'Касса не меняется, только отметка, что долг уменьшился.';
+  if(debtOld(d)) return 'Старый долг: деньги уйдут из кассы общим расходом, оба партнёра несут его поровну.';
   if(debtKind(d) === 'partner') return 'Деньги уйдут из кассы как возврат вложения (' + (NAMES[d.partner] || 'партнёр') + '): это не расход, прибыль не меняется.';
   if(debtKind(d) === 'loan') return d.viaCash ? 'Деньги уйдут из кассы, но это не расход: прибыль не меняется, уменьшится только заём.' : 'Заём не проходил через кассу, поэтому выплата из кассы запишется общим расходом.';
   const o = debtObj(d);
@@ -2162,12 +2171,70 @@ function debtPay(id){
   const jobs = [() => adapter.svc(cur => ({ debts: (cur.debts || []).map(x => x.id === id ? { ...x, pays: (x.pays || []).concat(pay) } : x) }))];
   const o = debtObj(d), wal = LS.get('ar_wallet') || 'cash_uzs';
   if(cash && debtKind(d) === 'material' && o) jobs.push(() => adapter.addTx(o.id, { id: newId(), ts: now, desc: 'Долг за материал: ' + d.to, amount, type: 'expense', cat: '📦 Материал', createdBy: who, locked: false, debtId: id, wallet: wal, dev: devLabel() }));
-  else if(cash && debtKind(d) === 'partner' && d.partner) jobs.push(() => adapter.addCash({ type: 'draw', vs: 'contrib', desc: 'Возврат вложения: ' + (d.note || d.to), amount, partner: d.partner, cat: '', createdBy: S.me, ts: now, debtId: id, wallet: wal, dev: devLabel() }));
+  else if(cash && debtKind(d) === 'partner' && d.partner && !d.old) jobs.push(() => adapter.addCash({ type: 'draw', vs: 'contrib', desc: 'Возврат вложения: ' + (d.note || d.to), amount, partner: d.partner, cat: '', createdBy: S.me, ts: now, debtId: id, wallet: wal, dev: devLabel() }));
   else if(cash && debtKind(d) === 'loan' && d.viaCash) jobs.push(() => adapter.addCash({ type: 'overhead', loanPay: true, desc: 'Возврат займа: ' + d.to, amount, partner: who, cat: '💳 Возврат займа', createdBy: S.me, ts: now, debtId: id, wallet: wal, dev: devLabel() }));
-  else if(cash) jobs.push(() => adapter.addCash({ type: 'overhead', desc: 'Выплата долга: ' + d.to, amount, partner: who, cat: '💳 Долг', createdBy: S.me, ts: now, debtId: id, wallet: wal, dev: devLabel() }));
+  else if(cash) jobs.push(() => adapter.addCash({ type: 'overhead', desc: (debtOld(d) ? 'Возврат старого долга: ' : 'Выплата долга: ') + d.to, amount, partner: who, cat: '💳 Долг', createdBy: S.me, ts: now, debtId: id, wallet: wal, dev: devLabel() }));
   closeSheet(true);
   guard(() => Promise.all(jobs.map(j => j())), amount === left ? 'Долг закрыт' : 'Выплата записана');
   logAdd({ act: 'add', key: 'debt:' + id, what: 'выплата долга: ' + d.to, sum: amount, where: cash ? (o && debtKind(d) === 'material' ? 'долги, расход объекта: ' + o.name : 'долги, из кассы') : 'долги' });
+}
+// Связанные с долгом записи: в кассе и в объектах (по debtId). at — только записи с этим временем (одна выплата или само внесение).
+function debtLinks(id, at){
+  const ok = t => at === undefined || tsNum(t) === at;
+  const cash = S.cashbox.filter(c => c.debtId === id && ok(c.ts));
+  const tx = []; realObjects().forEach(o => txOf(o).forEach(t => { if(t.debtId === id && ok(t.ts)) tx.push({ o, t }); }));
+  return { cash, tx };
+}
+const linksTxt = l => l.cash.map(c => '• ' + c.desc + ' ' + (c.type === 'contribution' ? '+' : '−') + fmt(amt(c))).concat(l.tx.map(x => '• ' + x.t.desc + ' −' + fmt(amt(x.t)) + ' (' + x.o.name + ')')).join('\n');
+const linksDel = l => [...l.cash.map(c => () => adapter.deleteCash(c.id)), ...l.tx.map(x => () => adapter.removeTx(x.o.id, x.t))];
+function debtDel(id){
+  const d = debtList().find(x => x.id === id); if(!d) return;
+  const l = debtLinks(id), n = l.cash.length + l.tx.length;
+  if(!confirm('Отменить долг «' + d.to + '» на ' + fmt(d.amount) + '?\nУдалятся сам долг и его выплаты' + (n ? ', а также связанные записи:\n' + linksTxt(l) : '.') + '\nКасса и доли пересчитаются.')) return;
+  closeSheet(true);
+  logAdd({ act: 'del', key: 'debt:' + id, what: 'долг отменён: ' + d.to, sum: Number(d.amount) || 0, where: 'долги' + (n ? ', связанных записей: ' + n : '') });
+  guard(() => Promise.all([() => adapter.svc(cur => ({ debts: (cur.debts || []).filter(x => x.id !== id) })), ...linksDel(l)].map(j => j())), 'Долг отменён');
+}
+function debtPayDel(id, pid){
+  const d = debtList().find(x => x.id === id); if(!d) return;
+  const p = (d.pays || []).find(x => x.id === pid); if(!p) return;
+  const l = p.cash ? debtLinks(id, Number(p.ts)) : { cash: [], tx: [] }, n = l.cash.length + l.tx.length;
+  if(!confirm('Отменить выплату ' + fmt(p.amount) + ' от ' + dayTitle(p.ts) + '?' + (n ? '\nУдалится и запись:\n' + linksTxt(l) : '') + '\nДолг снова вырастет на эту сумму.')) return;
+  closeSheet(true);
+  logAdd({ act: 'del', key: 'debt:' + id, what: 'выплата отменена: ' + d.to, sum: Number(p.amount) || 0, where: 'долги' });
+  guard(() => Promise.all([() => adapter.svc(cur => ({ debts: (cur.debts || []).map(x => x.id === id ? { ...x, pays: (x.pays || []).filter(y => y.id !== pid) } : x) })), ...linksDel(l)].map(j => j())), 'Выплата отменена');
+}
+function debtEdit(id){
+  const d = debtList().find(x => x.id === id); if(!d) return;
+  S.sheet = { kind: 'debtEdit', id };
+  S.de = { id, cash: debtKind(d) === 'loan' ? (d.viaCash ? 'in' : 'none') : '' };
+  const dv = (() => { const t = new Date(Number(d.ts) || Date.now()); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); })();
+  sheetT('Изменить долг', `<div class="col">
+    <div class="fl"><span class="hint">Кому должны</span><input class="in" id="de-to" value="${esc(d.to)}" autocomplete="off"></div>
+    <div class="fl"><span class="hint">Сколько, сум</span><input class="in" id="de-sum" inputmode="decimal" value="${esc(fmt(d.amount))}" autocomplete="off"></div>
+    <div class="fl"><span class="hint">За что</span><input class="in" id="de-note" value="${esc(d.note || '')}" autocomplete="off"></div>
+    <div class="fl"><span class="hint">Дата</span><input class="in" id="de-date" type="date" value="${dv}"></div>
+    ${debtKind(d) === 'loan' ? `<div class="seg" id="de-cash"><button class="${S.de.cash === 'in' ? 'on' : ''}" data-act="deCash" data-v="in">Деньги пришли сейчас</button><button class="${S.de.cash === 'none' ? 'on' : ''}" data-act="deCash" data-v="none">Старый долг</button></div><div class="hint" id="de-ch">${esc(DN_CASH_H[S.de.cash])}</div>` : ''}
+    <button class="btn" data-act="debtEditSave" data-id="${esc(id)}">Сохранить</button></div>`);
+}
+function debtEditSave(id){
+  const d = debtList().find(x => x.id === id); if(!d) return;
+  const to = $('#de-to').value.replace(/\s+/g, ' ').trim(), amount = Math.round(numOf($('#de-sum').value));
+  if(!to){ toast('Кому должны?'); return; }
+  if(!(amount > 0)){ toast('Сумма: число больше нуля'); return; }
+  if(amount < debtPaid(d)){ toast('Уже выплачено ' + fmt(debtPaid(d)) + ', сумма не может быть меньше'); return; }
+  const dv = $('#de-date').value, ts = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? new Date(dv + 'T12:00:00').getTime() : Number(d.ts);
+  const isLoan = debtKind(d) === 'loan', viaCash = isLoan ? S.de.cash === 'in' : undefined, now = Date.now();
+  const patch = { to, amount, note: $('#de-note').value.trim(), ts, editedBy: S.me, editedTs: now, editedDev: devLabel(), ...(isLoan ? { viaCash, old: !viaCash } : {}) };
+  // записи внесения: приход займа или «Вложил (заём)» с тем же debtId (не выплаты)
+  const inRecs = S.cashbox.filter(c => c.debtId === id && c.type === 'contribution');
+  const jobs = [() => adapter.svc(cur => ({ debts: (cur.debts || []).map(x => x.id === id ? { ...x, ...patch } : x) }))];
+  if(isLoan && !viaCash) inRecs.forEach(c => jobs.push(() => adapter.deleteCash(c.id)));
+  else if(isLoan && viaCash && !inRecs.length) jobs.push(() => adapter.addCash({ type: 'contribution', loan: true, desc: 'Заём: ' + to, amount, partner: '', cat: '', createdBy: S.me, ts, debtId: id, wallet: LS.get('ar_wallet') || 'cash_uzs', dev: devLabel() }));
+  else inRecs.forEach(c => jobs.push(() => adapter.updateCash(c.id, { amount, ts, desc: (c.loan ? 'Заём: ' + to : c.desc), editedBy: S.me, editedTs: now, editedDev: devLabel() })));
+  closeSheet(true);
+  logAdd({ act: 'edit', key: 'debt:' + id, what: 'долг изменён: ' + to + (isLoan && !!d.viaCash !== viaCash ? (viaCash ? ' (деньги пришли в кассу)' : ' (старый долг, приход из кассы убран)') : ''), sum: amount, where: 'долги' });
+  guard(() => Promise.all(jobs.map(j => j())), 'Долг изменён');
 }
 function updatePT(){
   const el = $('#ptab'); if(!el) return;
@@ -3204,12 +3271,14 @@ const ACT = {
   evs: el => { S.entry.vs = el.dataset.v; updateEntry(); },
   ptOpen: el => openPartner(el.dataset.p),
   debtsOpen: () => debtsOpen(), debtNew: () => debtNew(), debtSave: () => debtSave(), debtOpen: el => debtOpen(el.dataset.id), debtPay: el => debtPay(el.dataset.id),
+  debtEdit: el => debtEdit(el.dataset.id), debtEditSave: el => debtEditSave(el.dataset.id), debtDel: el => debtDel(el.dataset.id), debtPayDel: el => debtPayDel(el.dataset.id, el.dataset.pid),
+  deCash: el => { S.de.cash = el.dataset.v; $$('#de-cash button').forEach(b => b.classList.toggle('on', b === el)); $('#de-ch').textContent = DN_CASH_H[S.de.cash]; },
   dpSrc: el => { S.dp.src = el.dataset.v; $$('#dp-src button').forEach(b => b.classList.toggle('on', b === el)); $('#dp-hint').textContent = dpHint(debtList().find(x => x.id === S.dp.id) || {}, S.dp.src); },
   dnKind: el => { const k = S.dn.kind = el.dataset.v; $$('#dn-kind button').forEach(b => b.classList.toggle('on', b === el)); $('#dn-objw').hidden = k !== 'material'; $('#dn-cashw').hidden = k !== 'loan'; $('#dn-pw').hidden = k !== 'partner'; $('#dn-to').placeholder = k === 'partner' ? 'можно оставить пустым: будет имя партнёра' : 'например: Фарход, поставщик полотна';
     $('#dn-kh').textContent = { material: 'Например, цех сделал материал, платим после объекта. Выплата из кассы станет расходом объекта.', loan: 'Заняли деньги у человека. Возврат не расход, он только уменьшает долг.', partner: 'Партнёр вложил деньги в долг. Выплата из кассы запишется как возврат его вложения, прибыль не меняется.' }[k]; },
   dnWho: el => { S.dn.partner = el.dataset.p; $$('#dn-pt button').forEach(b => b.classList.toggle('on', b === el)); },
-  dnPc: el => { S.dn.pcash = el.dataset.v; $$('#dn-pc button').forEach(b => b.classList.toggle('on', b === el)); },
-  dnCash: el => { S.dn.cash = el.dataset.v; $$('#dn-cash button').forEach(b => b.classList.toggle('on', b === el)); },
+  dnPc: el => { S.dn.pcash = el.dataset.v; $$('#dn-pc button').forEach(b => b.classList.toggle('on', b === el)); $('#dn-ph').textContent = DN_PC_H[S.dn.pcash]; },
+  dnCash: el => { S.dn.cash = el.dataset.v; $$('#dn-cash button').forEach(b => b.classList.toggle('on', b === el)); $('#dn-ch').textContent = DN_CASH_H[S.dn.cash]; },
   dpWho: el => { S.dp.who = el.dataset.p; $$('#dp-pt button').forEach(b => b.classList.toggle('on', b === el)); },
   logOpen: () => openLog(),
   logRec: el => openLog(el.dataset.key),
