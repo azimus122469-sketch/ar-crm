@@ -773,7 +773,7 @@ html:not(.mob) .sheet:not([hidden]) .sheet-box{animation:arFade .18s ease-out}
           <div class="lbl">Установка на телефон</div>
           <div class="hint">iPhone: Safari, кнопка «Поделиться», «На экран Домой».<br>Android: Chrome, меню, «Установить приложение».</div>
         </div>
-        <div class="hint" style="text-align:center">АР · Тетрадь v5.34</div>
+        <div class="hint" style="text-align:center">АР · Тетрадь v5.35</div>
       </div>
     </section>
   </main>
@@ -2607,7 +2607,7 @@ function openNewObj(){
       <div class="two"><input class="in" id="no-client" placeholder="Заказчик" autocomplete="off"><input class="in" id="no-phone" placeholder="Телефон" inputmode="tel" autocomplete="off"></div>
       <input class="in" id="no-addr" placeholder="Адрес" autocomplete="off">
       <div class="rowf"><input class="in" id="no-area" placeholder="Площадь, м²" inputmode="decimal"><input class="in" id="no-date" type="date"></div>
-      <div id="no-adv-wrap"><input class="in" id="no-adv" placeholder="Аванс, сум (для проекта)" inputmode="numeric"></div>
+      <div id="no-adv-wrap"><input class="in" id="no-adv" placeholder="Аванс, сум (необязательно)" inputmode="numeric"></div>
       <input class="in" id="no-note" placeholder="Заметка" autocomplete="off">
       <div class="rowf"><div class="hint">Кто ведёт</div><div class="pt" id="no-pt"></div></div>
       <button class="btn" data-act="createObj">Создать</button>
@@ -2628,16 +2628,15 @@ function createObj(){
   if(NEW.type === 'project'){
     const p = parseLine($('#no-adv').value);
     adv = p && p.amount ? p.amount : 0;
-    if(!(adv > 0)){ toast('Для проекта нужен аванс'); return; }
   }
   const obj = {
     name, client: $('#no-client').value.trim(), phone: $('#no-phone').value.trim(), createdBy: S.me, addr: $('#no-addr').value.trim(), area: parseFloat($('#no-area').value) || 0,
     date: $('#no-date').value, note: $('#no-note').value.trim(), type: NEW.type, partner: NEW.partner,
     status: NEW.type === 'project' ? 'working' : 'waiting', locked: false, photo: '',
-    transactions: NEW.type === 'project' ? [{ id: newId(), ts: Date.now(), desc: 'Аванс', amount: adv, type: 'income', cat: '💰 Аванс', createdBy: S.me, locked: false }] : []
+    transactions: NEW.type === 'project' && adv > 0 ? [{ id: newId(), ts: Date.now(), desc: 'Аванс', amount: adv, type: 'income', cat: '💰 Аванс', createdBy: S.me, locked: false }] : []
   };
   closeSheet();
-  guard(() => adapter.addObject(obj), 'Объект создан');
+  guard(() => adapter.addObject(obj), NEW.type === 'project' && !(adv > 0) ? 'Объект создан без аванса' : 'Объект создан');
 }
 
 // ───────────── склад ─────────────
